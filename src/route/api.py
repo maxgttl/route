@@ -276,10 +276,6 @@ def create_app(sources: Sources | None = None) -> FastAPI:
     # Bahnhöfe der DB zu Ortsnamen (für den Reiter "Zug"); None = kein Bahnhof der DB
     db_stations: dict[str, Station | None] = {}
 
-    def doorstep() -> JourneyPlace | None:
-        spot = sources.doorstep
-        return None if spot is None else JourneyPlace("home", "Zuhause", "home", spot.latitude, spot.longitude)
-
     def db_station(place: JourneyPlace) -> Station | None:
         """Der Bahnhof der DB mit genau diesem Namen, für die Tafel unter "Zug"."""
         if place.kind != "station" or sources.trains is None:

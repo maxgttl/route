@@ -126,8 +126,8 @@ class DemoTransit:
         return Network(stops=stops, lines=tuple(lines))
 
 
-# "Zuhause" im Demo-Modus: im Osten der Demo-Stadt, nahe der Lindenallee
-DEMO_DOORSTEP = Location("Zuhause", *_shifted(HOME, 1400, 780))
+# Erfundener Standort im Demo-Modus: im Osten der Demo-Stadt, nahe der Lindenallee
+DEMO_DOORSTEP = Location("Mein Standort", *_shifted(HOME, 1400, 780))
 # Erfundene Bahnhöfe außerhalb (Name, Meter östlich, Meter nördlich der Ortsmitte)
 _DEMO_FAR = {"Beispielburg": (3000, 28000), "Testhausen Mitte": (9500, -1500), "Flughafen Muster": (-4000, -19000)}
 # Erfundene Adressen (Name, Meter östlich, Meter nördlich)

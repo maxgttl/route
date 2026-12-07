@@ -75,11 +75,6 @@ def urlopen(url, timeout: float):
     return _opener.open(url, timeout=timeout)
 
 
-def download_json(url: str) -> dict:
-    with urlopen(url, timeout=10) as response:
-        return json.load(response)
-
-
 def request_json(url: str, headers: dict[str, str], body: dict | None = None) -> dict:
     """JSON mit eigenen Kopfzeilen abrufen; mit `body` als POST. HTTP-Fehler werfen `HTTPError`."""
     data = None if body is None else json.dumps(body).encode("utf-8")
