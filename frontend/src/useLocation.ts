@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { JourneyPlace } from "./api";
 import { type Position, herePlace } from "./start";
 
+// Alter Name bleibt, sonst fragt die App wieder neu.
 const KEY = "route.locate";
 const wanted = () => {
   try {

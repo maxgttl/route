@@ -5,8 +5,8 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
-from route.api import Sources, create_app, demo_sources, parse_codes
-from route.config import db_credentials
+from umweg.api import Sources, create_app, demo_sources, parse_codes
+from umweg.config import db_credentials
 
 
 def client(sources=Sources(), base="http://127.0.0.1"):
@@ -41,7 +41,7 @@ class AccessTest(unittest.TestCase):
 
     def test_wrong_code(self):
         web = client(demo_sources(access_codes=(CODE,)))
-        with mock.patch("route.api.time.sleep") as sleep:
+        with mock.patch("umweg.api.time.sleep") as sleep:
             self.assertEqual(web.post("/api/login", json={"code": "falsch"}).status_code, 403)
         sleep.assert_called_once()
         self.assertEqual(web.get("/api/status").status_code, 401)

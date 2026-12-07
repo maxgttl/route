@@ -16,11 +16,11 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.error import HTTPError
 
-from route.net import request_bytes
-from route.trains import Station, TrainError
+from umweg.net import request_bytes
+from umweg.trains import Station, TrainError
 
 URL = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-station/v1/netex"
-DEFAULT_PATH = Path.home() / ".cache" / "route" / "stations.json"
+DEFAULT_PATH = Path.home() / ".cache" / "umweg" / "stations.json"
 MAX_AGE_SECONDS = 30 * 24 * 3600
 # Mitgelieferte Liste (CC0) für das Hosting: Eine Funktion kann nicht minutenlang im Hintergrund laden.
 BUNDLED = Path(__file__).with_name("stations.json")
@@ -175,7 +175,7 @@ class StationList:
             self._loading = True
             self._last_attempt = self._clock()
         if self._background:
-            threading.Thread(target=self._download, name="route-stations", daemon=True).start()
+            threading.Thread(target=self._download, name="umweg-stations", daemon=True).start()
         else:
             self._download()
 
@@ -199,8 +199,8 @@ class StationList:
 
 
 if __name__ == "__main__":
-    # Mitgelieferte Liste erneuern: uv run python -m route.station_list (braucht DB_CLIENT_ID, DB_API_KEY)
-    from route.config import db_credentials
+    # Mitgelieferte Liste erneuern: uv run python -m umweg.station_list (braucht DB_CLIENT_ID, DB_API_KEY)
+    from umweg.config import db_credentials
 
     fresh = StationList(db_credentials, path=BUNDLED, background=False, max_age=float("-inf"))
     fresh._download()

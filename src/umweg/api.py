@@ -1,4 +1,4 @@
-"""Die API der Route-App. Start lokal: uv run python -m route.api [--demo]
+"""Die API von umweg. Start lokal: uv run python -m umweg.api [--demo]
 
 Endpunkte (alle nur lesend, bis auf die Anmeldung wird nichts verändert):
   POST /api/login          {"code": …} Zugangscode prüfen, setzt ein Cookie
@@ -33,15 +33,15 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from route.config import Location, db_credentials
-from route.db_openboards import DbOpenBoards
-from route.demo import DEMO_DOORSTEP, HOME, DemoJourneys, DemoTrains, DemoTransit
-from route.journey import MODES, SAME_TRAIN, TRAIN, Journey, JourneyError, JourneyPort, best, fitting_modes, same_place, same_train
-from route.journey import Place as JourneyPlace
-from route.station_list import BUNDLED, StationList
-from route.trains import Connection, Station, TrainError, TrainPort
-from route.transit import Line, Network, Point, TransitError, TransitPort
-from route.transitous import TransitousJourneys
+from umweg.config import Location, db_credentials
+from umweg.db_openboards import DbOpenBoards
+from umweg.demo import DEMO_DOORSTEP, HOME, DemoJourneys, DemoTrains, DemoTransit
+from umweg.journey import MODES, SAME_TRAIN, TRAIN, Journey, JourneyError, JourneyPort, best, fitting_modes, same_place, same_train
+from umweg.journey import Place as JourneyPlace
+from umweg.station_list import BUNDLED, StationList
+from umweg.trains import Connection, Station, TrainError, TrainPort
+from umweg.transit import Line, Network, Point, TransitError, TransitPort
+from umweg.transitous import TransitousJourneys
 
 HOST = "127.0.0.1"
 PORT = 8766
@@ -51,6 +51,7 @@ SHIFT_LIMIT = (6, 24)
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 # Ohne "Zuhause" sucht die Ortssuche rund um die Mitte Deutschlands.
 GERMANY = Location("Deutschland", 51.16, 10.45)
+# Alte Namen von Cookie und Prüfwert bleiben: Sonst müssten alle den Code neu eingeben.
 COOKIE = "route_session"
 COOKIE_SECONDS = 365 * 24 * 3600
 MIN_CODE_LENGTH = 8
@@ -230,7 +231,7 @@ def session_token(code: str) -> str:
 def create_app(sources: Sources | None = None) -> FastAPI:
     sources = sources or real_sources()
     # Ohne die automatischen Doku-Seiten: Sie laden Skripte aus dem Internet.
-    app = FastAPI(title="Route", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="umweg", docs_url=None, redoc_url=None, openapi_url=None)
     if sources.hosts:  # lokal nur Anfragen an den eigenen Rechner; schützt vor "DNS Rebinding"
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(sources.hosts))
     codes = sources.access_codes

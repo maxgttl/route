@@ -7,7 +7,7 @@ Bahnhöfe stehen darin nur als EVA-Nummer; die Namen liefert die Liste `stopPlac
 Derselbe Zug hat an jedem Bahnhof dieselbe `journeyId`. So finden wir ihn am Ziel wieder
 und kennen seine Ankunftszeit.
 
-Die Bahnhofssuche läuft lokal über die Bahnhofsliste von OpenStation (`route.station_list`).
+Die Bahnhofssuche läuft lokal über die Bahnhofsliste von OpenStation (`umweg.station_list`).
 """
 
 import time
@@ -15,9 +15,9 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from urllib.error import HTTPError
 
-from route.net import request_json
-from route.station_list import StationList
-from route.trains import Connection, Station, TrainError, upcoming
+from umweg.net import request_json
+from umweg.station_list import StationList
+from umweg.trains import Connection, Station, TrainError, upcoming
 
 BOARDS_URL = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-boards/v1"
 

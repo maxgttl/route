@@ -31,7 +31,7 @@ export function MapView({ theme, active, reload }: Props) {
       <PageHead title="Liniennetz" sub={sub ?? undefined}>
         <a className="pill-button" href="#/">
           <ChevronLeftIcon size={13} />
-          Route
+          Start
         </a>
       </PageHead>
       {result.status === "loading" && <Loading text="Karte wird geladen …" />}

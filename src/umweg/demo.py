@@ -3,11 +3,11 @@
 import math
 from datetime import datetime, timedelta
 
-from route.config import Location
-from route.journey import MODES, TRAIN, Halt, Journey, JourneyError, Leg, distance_km
-from route.journey import Place as JourneyPlace
-from route.trains import Connection, Station, TrainError, upcoming
-from route.transit import Line, Network, Point, Stop
+from umweg.config import Location
+from umweg.journey import MODES, TRAIN, Halt, Journey, JourneyError, Leg, distance_km
+from umweg.journey import Place as JourneyPlace
+from umweg.trains import Connection, Station, TrainError, upcoming
+from umweg.transit import Line, Network, Point, Stop
 
 # Der Name ist erfunden; die Koordinaten liegen in einer Stadtmitte (Kassel, mitten in Deutschland), damit die
 # Demo-Karte Straßen zeigt. Echte Orte kommen nie ins Repository.

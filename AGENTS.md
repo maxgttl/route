@@ -29,7 +29,7 @@ Gilt für Claude Code und Codex. Vor der Arbeit [README.md](README.md) und [docs
 ## Oberfläche
 
 - Vor jeder Arbeit an der Oberfläche [docs/design.md](docs/design.md) lesen und einhalten.
-- Zum Entwickeln und Testen den Demo-Modus nutzen (`python -m route.api --demo`), nie echte Daten.
+- Zum Entwickeln und Testen den Demo-Modus nutzen (`python -m umweg.api --demo`), nie echte Daten.
 
 ## Datenschutz und Sicherheit
 

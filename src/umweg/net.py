@@ -83,7 +83,7 @@ def request_json(url: str, headers: dict[str, str], body: dict | None = None) ->
         data=data,
         method="GET" if body is None else "POST",
         headers={
-            "User-Agent": "Route/0.1",
+            "User-Agent": "umweg/0.1",
             "Accept": "application/json",
             **({"Content-Type": "application/json"} if body is not None else {}),
             **headers,
@@ -95,7 +95,7 @@ def request_json(url: str, headers: dict[str, str], body: dict | None = None) ->
 
 def request_bytes(url: str, headers: dict[str, str]) -> tuple[bytes, dict[str, str]]:
     """Rohdaten und Antwort-Kopfzeilen abrufen, komprimiert übertragen. HTTP-Fehler werfen `HTTPError`."""
-    request = Request(url, headers={"User-Agent": "Route/0.1", "Accept-Encoding": "gzip", **headers})
+    request = Request(url, headers={"User-Agent": "umweg/0.1", "Accept-Encoding": "gzip", **headers})
     with urlopen(request, timeout=60) as response:
         data = response.read()
         if response.headers.get("Content-Encoding") == "gzip":

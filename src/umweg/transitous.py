@@ -21,14 +21,14 @@ from datetime import date, datetime, timedelta, tzinfo
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 
-from route.config import Location
-from route.journey import MODES, TRAIN, Halt, Journey, JourneyError, Leg, Place
-from route.net import request_json
-from route.transit import Point
+from umweg.config import Location
+from umweg.journey import MODES, TRAIN, Halt, Journey, JourneyError, Leg, Place
+from umweg.net import request_json
+from umweg.transit import Point
 
 SERVER = "https://api.transitous.org"  # Stufe 2: hier die Adresse des eigenen MOTIS-Servers
 # Transitous verlangt Name, Version und einen Kontakt: die Adresse des öffentlichen Repositorys.
-USER_AGENT = "Route/0.1 (+https://github.com/maxgttl/route)"
+USER_AGENT = "umweg/0.1 (+https://github.com/maxgttl/umweg)"
 
 Request = Callable[[str, dict[str, str], dict | None], dict]
 

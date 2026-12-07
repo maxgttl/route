@@ -2,9 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "route-demo",
+      "name": "umweg-demo",
       "runtimeExecutable": "uv",
-      "runtimeArgs": ["run", "python", "-m", "route.api", "--demo"],
+      "runtimeArgs": ["run", "python", "-m", "umweg.api", "--demo"],
       "port": 8766
     }
   ]

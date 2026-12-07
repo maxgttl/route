@@ -7,15 +7,15 @@ from urllib.error import HTTPError
 
 from fastapi.testclient import TestClient
 
-from route.api import Sources, create_app
-from route.db_openboards import (
+from umweg.api import Sources, create_app
+from umweg.db_openboards import (
     DbOpenBoards,
     build_connections,
     parse_time,
     station_names,
 )
-from route.demo import DemoTrains
-from route.trains import Connection, Station, TrainError, resolve, upcoming
+from umweg.demo import DemoTrains
+from umweg.trains import Connection, Station, TrainError, resolve, upcoming
 
 NOW = datetime(2030, 3, 5, 7, 30)
 HOME = Station("1000001", "Musterstadt Hbf")

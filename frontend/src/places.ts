@@ -7,6 +7,7 @@ export type Favorite = { icon: FavoriteIcon; label: string; place: JourneyPlace 
 
 export type Saved = { home: JourneyPlace | null; recent: JourneyPlace[]; favorites: Favorite[] };
 
+// Alter Name bleibt, sonst wären gespeicherte Favoriten weg.
 const KEY = "route.places";
 export const MAX_RECENT = 5;
 export const MAX_FAVORITES = 8;

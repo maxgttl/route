@@ -5,11 +5,11 @@ from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
 
-from route.api import Sources, create_app
-from route.config import Location
-from route.demo import DEMO_DOORSTEP, DemoJourneys, DemoTrains
-from route.journey import Halt, Journey, JourneyError, Leg, Place, best, distance_km, fitting_modes, same_train
-from route.trains import Station
+from umweg.api import Sources, create_app
+from umweg.config import Location
+from umweg.demo import DEMO_DOORSTEP, DemoJourneys, DemoTrains
+from umweg.journey import Halt, Journey, JourneyError, Leg, Place, best, distance_km, fitting_modes, same_train
+from umweg.trains import Station
 
 NOW = datetime(2030, 3, 5, 7, 30)
 CENTER = Location("Musterstadt", 50.0, 10.0)

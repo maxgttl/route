@@ -1,7 +1,7 @@
 import socket
 import unittest
 
-from route import net
+from umweg import net
 
 
 class FakeSocket:

@@ -1,7 +1,7 @@
 """Nahverkehr auf der Karte: Datenmodell und Schnittstelle.
 
 Der Rest der App kennt nur `TransitPort`, `Stop`, `Line`, `Network` und `TransitError`.
-Woher Haltestellen und Linien kommen, steckt im Adapter (bisher nur `route.demo`; eine echte
+Woher Haltestellen und Linien kommen, steckt im Adapter (bisher nur `umweg.demo`; eine echte
 Quelle für Bus und Straßenbahn folgt mit Mission 10). Die Karte selbst (Kacheln) lädt die
 Oberfläche direkt, sie ist keine Datenquelle des Kerns.
 """
@@ -9,7 +9,7 @@ Oberfläche direkt, sie ist keine Datenquelle des Kerns.
 from dataclasses import dataclass
 from typing import Protocol
 
-from route.config import Location
+from umweg.config import Location
 
 # Breite, Länge in Grad, wie in `Location`
 Point = tuple[float, float]

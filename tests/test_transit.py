@@ -4,10 +4,10 @@ import unittest
 
 from fastapi.testclient import TestClient
 
-from route.api import Sources, create_app
-from route.config import Location
-from route.demo import DemoTransit
-from route.transit import Line, Network, Stop, TransitError
+from umweg.api import Sources, create_app
+from umweg.config import Location
+from umweg.demo import DemoTransit
+from umweg.transit import Line, Network, Stop, TransitError
 
 HOME = Location("Musterstadt", 50.0, 10.0)
 

@@ -1,5 +1,5 @@
 [project]
-name = "route"
+name = "umweg"
 version = "0.1.0"
 description = "Verbindungen von Ort zu Ort für Familie und Freunde"
 readme = "README.md"

@@ -7,8 +7,8 @@ from io import BytesIO
 from pathlib import Path
 from urllib.error import HTTPError
 
-from route.station_list import StationList, next_page, parse_page, search, unique_names
-from route.trains import Station, TrainError
+from umweg.station_list import StationList, next_page, parse_page, search, unique_names
+from umweg.trains import Station, TrainError
 
 
 def _page(*places):

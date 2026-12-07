@@ -1,8 +1,8 @@
 """Von Ort zu Ort: Straßenbahn, zu Fuß, Rad oder alles zusammen.
 
 Der Rest der App kennt nur `JourneyPort`, `Place`, `Journey`, `Leg`, `Halt` und `JourneyError`.
-Woher Orte und Verbindungen kommen, steckt im Adapter (`route.transitous` für echte Daten,
-`route.demo` für den Demo-Modus). Welche Arten zu zwei Orten passen und welche Verbindung
+Woher Orte und Verbindungen kommen, steckt im Adapter (`umweg.transitous` für echte Daten,
+`umweg.demo` für den Demo-Modus). Welche Arten zu zwei Orten passen und welche Verbindung
 die App vorschlägt, steht hier im Kern und ist ohne Netz testbar.
 """
 
@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
 
-from route.config import Location
-from route.transit import Point
+from umweg.config import Location
+from umweg.transit import Point
 
 # Reiter für eine Art; "all" verbindet alles (Fuß, Straßenbahn, Bus, Zug) zu einer Verbindung.
 MODES = ("tram", "walk", "bike")

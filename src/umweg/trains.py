@@ -2,7 +2,7 @@
 
 Der Rest der App kennt nur `TrainPort`, `Station`, `Connection` und `TrainError`.
 Woher die Daten kommen (DB OpenBoards, Demo), steckt in den Adaptern
-(`route.db_openboards`, `route.demo`). So lässt sich die Quelle austauschen (ADR 0010).
+(`umweg.db_openboards`, `umweg.demo`). So lässt sich die Quelle austauschen (ADR 0010).
 """
 
 from dataclasses import dataclass

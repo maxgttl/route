@@ -1,5 +1,5 @@
 {
-  "name": "route-frontend",
+  "name": "umweg-frontend",
   "private": true,
   "type": "module",
   "dependencies": {

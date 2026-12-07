@@ -6,9 +6,9 @@ from io import BytesIO
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlparse
 
-from route.config import Location
-from route.journey import JourneyError, Place
-from route.transitous import USER_AGENT, TransitousJourneys, decode_polyline
+from umweg.config import Location
+from umweg.journey import JourneyError, Place
+from umweg.transitous import USER_AGENT, TransitousJourneys, decode_polyline
 
 ZONE = timezone(timedelta(hours=1))  # Winterzeit, fest, damit der Test überall gleich läuft
 NEAR = Location("Musterstadt", 50.0, 10.0)
