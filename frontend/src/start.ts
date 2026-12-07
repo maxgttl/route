@@ -1,4 +1,4 @@
-// Logik der Startseite: Standort, Gruß und was ein Tipp auf einen Favoriten sucht.
+// Logik der Startseite: Standort und was ein Tipp auf einen Favoriten sucht.
 import type { JourneyPlace } from "./api";
 
 export type Position = { latitude: number; longitude: number };
@@ -18,10 +18,4 @@ export function originFor(
   home: JourneyPlace | null,
 ): JourneyPlace | null {
   return [from, here, home].find((place) => place && place.id !== target.id) ?? null;
-}
-
-export function greeting(hour: number): string {
-  if (hour >= 5 && hour < 11) return "Guten Morgen";
-  if (hour >= 11 && hour < 18) return "Hallo";
-  return "Guten Abend";
 }

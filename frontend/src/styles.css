@@ -1389,11 +1389,6 @@ code {
   border-radius: 20px 20px 0 0;
   background: var(--bg);
 }
-.greeting {
-  margin: 0 0 var(--space-3);
-  font-size: 24px;
-  font-weight: 700;
-}
 .use-location {
   margin-top: var(--space-2);
   min-height: 44px;
@@ -1574,4 +1569,7 @@ code {
 .icon-choice button[aria-pressed="true"] {
   border-color: var(--text);
   border-radius: var(--radius);
+}
+.use-location .ui-icon {
+  color: var(--accent);
 }

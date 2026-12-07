@@ -8,7 +8,7 @@ import { MODE_LABEL, MapPane, Timeline, Trip, journeyTitle, useSimRunning } from
 import { LinePill, Platform, TimeCell, TrainState, departed, statusOf, stillWaiting } from "../components/trains";
 import { Favorites } from "../components/Favorites";
 import { type Saved, loadSaved, remember, storeSaved, suggestions } from "../places";
-import { type Position, greeting, originFor } from "../start";
+import { type Position, originFor } from "../start";
 import { useLocation } from "../useLocation";
 import { useJourneySim } from "../simulation";
 import { Loading, Problem, Section } from "../components/ui";
@@ -133,7 +133,6 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
     setRoute(null);
   };
   const point = (place: JourneyPlace | null): [number, number] | null => (place ? [place.longitude, place.latitude] : null);
-  const fresh = !saved.home && saved.favorites.length === 0 && saved.recent.length === 0;
   const swap = () => {
     if (from && to) {
       setDraft({ from: to, to: from });
@@ -163,7 +162,6 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
         </div>
       )}
       <div className={route ? undefined : "start-sheet"}>
-      {!route && <p className="greeting">{fresh ? "Hallo" : greeting(new Date().getHours())}</p>}
       {/* Nur Von und Bis, dazwischen der Knopf zum Tauschen */}
       <div className="route-bar">
         <PlaceField label="Von" icon={<StartIcon size={18} tone="start" />} value={from} saved={saved} onSaved={setSaved} onSelect={(place) => choose("from", place)} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JourneyPlace } from "./api";
-import { greeting, herePlace, originFor } from "./start";
+import { herePlace, originFor } from "./start";
 
 const place = (id: string): JourneyPlace => ({ id, name: id, kind: "stop", area: "", latitude: 50, longitude: 10 });
 
@@ -16,9 +16,5 @@ describe("Startseite", () => {
     expect(originFor(target, null, null, home)).toBe(home);
     expect(originFor(home, null, null, home)).toBeNull();
     expect(originFor(from, from, here, home)).toBe(here);
-  });
-
-  it("grüßt nach der Uhrzeit", () => {
-    expect([7, 13, 22, 3].map(greeting)).toEqual(["Guten Morgen", "Hallo", "Guten Abend", "Guten Abend"]);
   });
 });

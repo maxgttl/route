@@ -41,7 +41,8 @@ Wartezeit. Die App lädt währenddessen.
 Solange keine Strecke gewählt ist (Mockups A und B kombiniert):
 
 - Oben eine Karte mit dem eigenen Standort (Punkt im Akzent) und rundem Standort-Knopf; darüber ein
-  Blatt mit runden Ecken: Gruß, "Von" und "Wohin?", Favoriten, Zuletzt.
+  Blatt mit runden Ecken: "Von" und "Wohin?", Favoriten, Zuletzt. Keine Überschrift.
+  Die Standort-Symbole sind blau.
 - Der Standort wird erst nach einem Tipp erfragt, danach beim Öffnen von selbst. Er wird nie
   gespeichert. Ist "Von" leer, gilt er.
 - Ein Tipp auf einen Favoriten oder letzten Ort zeigt gleich die Verbindung dorthin; "‹ Start" führt zurück.
