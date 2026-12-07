@@ -78,8 +78,8 @@ class Sources:
     journeys: JourneyPort | None = None  # Orte und Verbindungen; None = keine Quelle
     now: Callable[[], datetime] = datetime.now
     demo: bool = False
-    # None: ohne Zugangscode (nur lokal). Zu kurz oder leer: alles gesperrt.
-    access_code: str | None = None
+    # None: ohne Zugangscode (nur lokal). Leer: alles gesperrt. Sonst ein Code je Person.
+    access_codes: tuple[str, ...] | None = None
     hosts: tuple[str, ...] | None = ("127.0.0.1", "localhost")  # None: jeder Hostname (hinter Vercel)
 
 
@@ -206,8 +206,24 @@ class LoginBody(BaseModel):
     code: str = Field(max_length=200)
 
 
+def parse_codes(text: str | None) -> tuple[str, ...] | None:
+    """Die Codes aus `ACCESS_CODES` ("anna:…,ben:…"). Die Namen helfen nur beim Verwalten.
+
+    None, wenn nichts gesetzt ist. Stimmt ein Eintrag nicht (ohne Namen, zu kurz, doppelt), gilt
+    keiner: Lieber fällt ein Tippfehler sofort auf, als dass unbemerkt etwas offen bleibt.
+    """
+    if text is None:
+        return None
+    entries = [entry.partition(":") for entry in text.split(",") if entry.strip()]
+    names = [name.strip() for name, _, _ in entries]
+    codes = [code.strip() for _, _, code in entries]
+    valid = (all(names) and all(len(code) >= MIN_CODE_LENGTH for code in codes)
+             and len(set(names)) == len(names) and len(set(codes)) == len(codes))
+    return tuple(codes) if valid else ()
+
+
 def session_token(code: str) -> str:
-    """Was im Cookie steht: aus dem Code berechnet, verrät ihn aber nicht. Neuer Code = alle abgemeldet."""
+    """Was im Cookie steht: aus dem Code berechnet, verrät ihn aber nicht. Code gelöscht = abgemeldet."""
     return hmac.new(code.encode(), b"route-session", hashlib.sha256).hexdigest()
 
 
@@ -217,26 +233,31 @@ def create_app(sources: Sources | None = None) -> FastAPI:
     app = FastAPI(title="Route", docs_url=None, redoc_url=None, openapi_url=None)
     if sources.hosts:  # lokal nur Anfragen an den eigenen Rechner; schützt vor "DNS Rebinding"
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(sources.hosts))
-    code = sources.access_code
-    usable = code is not None and len(code) >= MIN_CODE_LENGTH
+    codes = sources.access_codes
+    tokens = [session_token(code).encode() for code in codes or ()]
+
+    def known(given: str, valid: list[bytes]) -> bool:
+        # Immer mit allen vergleichen: Die Antwortzeit verrät nicht, welcher Eintrag passt.
+        return any([hmac.compare_digest(given.encode(), value) for value in valid])
 
     @app.middleware("http")
     async def require_code(request: Request, call_next):
         path = request.url.path
-        if code is not None and path.startswith("/api/"):
-            if not usable:
+        if codes is not None and path.startswith("/api/"):
+            if not codes:
                 return JSONResponse({"detail": "Der Zugangscode ist nicht eingerichtet"}, status_code=503)
             given = request.cookies.get(COOKIE, "")
-            if path != "/api/login" and not hmac.compare_digest(given.encode(), session_token(code).encode()):
+            if path != "/api/login" and not known(given, tokens):
                 return JSONResponse({"detail": "Zugangscode fehlt"}, status_code=401)
         return await call_next(request)
 
     @app.post("/api/login", status_code=204)
     def login(body: LoginBody, request: Request) -> Response:
         response = Response(status_code=204, headers={"Cache-Control": "no-store"})
-        if code is None:
+        if codes is None:
             return response
-        if not hmac.compare_digest(body.code.strip().encode(), code.encode()):
+        code = body.code.strip()
+        if not known(code, [value.encode() for value in codes]):
             time.sleep(1)  # bremst das Durchprobieren
             raise HTTPException(status_code=403, detail="Der Code stimmt nicht")
         local = request.url.hostname in ("127.0.0.1", "localhost")
@@ -399,8 +420,8 @@ def create_app(sources: Sources | None = None) -> FastAPI:
 
 
 if __name__ == "__main__":
-    # ACCESS_CODE ist lokal freiwillig, zum Ausprobieren der Anmeldung.
+    # ACCESS_CODES ist lokal freiwillig, zum Ausprobieren der Anmeldung.
     build = demo_sources if "--demo" in sys.argv else real_sources
-    app = create_app(build(access_code=os.environ.get("ACCESS_CODE")))
+    app = create_app(build(access_codes=parse_codes(os.environ.get("ACCESS_CODES"))))
     # Ohne Zugriffsprotokoll: Die Adressen der Anfragen enthalten Suchtexte.
     uvicorn.run(app, host=HOST, port=PORT, access_log=False)

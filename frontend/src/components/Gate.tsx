@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { login } from "../api";
 
-/** Vor der App: einmal den gemeinsamen Zugangscode eingeben, danach merkt ihn sich ein Cookie. */
+/** Vor der App: einmal den eigenen Zugangscode eingeben, danach merkt ihn sich ein Cookie. */
 export function Gate({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);

@@ -15,7 +15,7 @@ nicht kommerziell. E.V. läuft nur auf dem eigenen Rechner.
 - Keine Datenbank. "Zuhause" und zuletzt gesuchte Orte bleiben im Browser (`localStorage`).
 - Zwischenspeichern über `Cache-Control`, nicht im Arbeitsspeicher: Eine Funktion behält zwischen
   zwei Aufrufen nichts verlässlich. Tageslimit oder Redis erst bei Bedarf.
-- Zugang über einen gemeinsamen Zugangscode, gemerkt als Cookie.
+- Zugang über einen gemeinsamen Zugangscode, gemerkt als Cookie. (Ersetzt durch 0004: ein Code je Person.)
 - Secrets nur in Umgebungsvariablen. Keine Suchtexte in Logs.
 - Ehrlicher User-Agent gegenüber Transitous.
 

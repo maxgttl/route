@@ -15,7 +15,7 @@ uv run python -m unittest discover -s tests
 (cd frontend && npm test)
 ```
 
-`ACCESS_CODE=… uv run python -m route.api --demo` zeigt auch die Code-Eingabe.
+`ACCESS_CODES=test:erfundener-code uv run python -m route.api --demo` zeigt auch die Code-Eingabe.
 Echte Daten brauchen `DB_CLIENT_ID` und `DB_API_KEY` (DB API Marketplace: OpenBoards, OpenStation).
 Die Bahnhofsliste liegt bei (`src/route/stations.json`, DB OpenStation, CC0); erneuern mit
 `uv run python -m route.station_list`.
@@ -27,11 +27,16 @@ Umgebungsvariablen setzen:
 
 | Name | Inhalt |
 |---|---|
-| `ACCESS_CODE` | gemeinsamer Zugangscode, lang und zufällig (mindestens 8 Zeichen) |
+| `ACCESS_CODES` | ein Code je Person, z. B. `anna:…,ben:…` (siehe unten) |
 | `DB_CLIENT_ID` | aus dem DB API Marketplace |
 | `DB_API_KEY` | aus dem DB API Marketplace |
 
-Ohne `ACCESS_CODE` bleibt die API gesperrt. Vorher die offene Frage zur DB-Tafel in
+**Zugangscodes** (ADR 0004): je Person ein zufälliger Code, erzeugt mit `openssl rand -hex 8`.
+Die Namen sind nur zum Verwalten da. Zugang entziehen: Eintrag löschen und neu deployen.
+Neue Person: Eintrag ergänzen und neu deployen. Ist ein Eintrag fehlerhaft (ohne Namen, unter
+8 Zeichen, doppelt), bleibt alles gesperrt.
+
+Ohne `ACCESS_CODES` bleibt die API gesperrt. Vorher die offene Frage zur DB-Tafel in
 [ADR 0001](docs/adr/0001-web-app.md) klären.
 
 ## Struktur

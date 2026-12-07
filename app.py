@@ -13,7 +13,7 @@ os.environ["TZ"] = "Europe/Berlin"
 time.tzset()
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from route.api import create_app, real_sources  # noqa: E402
+from route.api import create_app, parse_codes, real_sources  # noqa: E402
 
-# Ohne ACCESS_CODE bleibt alles gesperrt ("" statt None).
-app = create_app(real_sources(access_code=os.environ.get("ACCESS_CODE", ""), hosts=None))
+# Ohne ACCESS_CODES bleibt alles gesperrt ("" statt None).
+app = create_app(real_sources(access_codes=parse_codes(os.environ.get("ACCESS_CODES", "")), hosts=None))
