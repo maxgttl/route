@@ -1470,12 +1470,13 @@ code {
   color: var(--sub);
 }
 .tile[data-icon]:not([data-icon="add"]) {
-  color: var(--on-mode);
+  color: var(--on-fav);
 }
 .tile[data-icon="home"] { background: var(--fav-home); }
 .tile[data-icon="uni"] { background: var(--fav-uni); }
 .tile[data-icon="sport"] { background: var(--fav-sport); }
 .tile[data-icon="work"] { background: var(--fav-work); }
+.tile[data-icon="work"]:not([data-icon="add"]) { color: var(--on-fav-work); }
 .tile[data-icon="heart"] { background: var(--fav-heart); }
 .tile[data-icon="star"] { background: var(--fav-star); }
 .tile[data-icon="add"] {

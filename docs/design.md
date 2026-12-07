@@ -35,7 +35,9 @@ Solange keine Strecke gewählt ist (Mockups A und B kombiniert):
 - Der Standort wird erst nach einem Tipp erfragt, danach beim Öffnen von selbst. Er wird nie
   gespeichert. Ist "Von" leer, gilt er.
 - Ein Tipp auf einen Favoriten oder letzten Ort zeigt gleich die Verbindung dorthin; "‹ Start" führt zurück.
-- Favoriten haben eine farbige Kachel mit Icon (`--fav-*`), die einzige Farbe ohne Bedeutung.
+- Favoriten haben eine Kachel mit Icon, voll in der Farbe (`--fav-*`, Palette des E.V.-Kalenders, kein
+  Pastell, keine Transparenz), die einzige Farbe ohne Bedeutung. Das Icon ist #1c1c1e oder weiß, je nach
+  Kontrast.
   "Bearbeiten" entfernt, "Favorit hinzufügen" fragt Ort, Name und Symbol.
 
 ## Regeln

@@ -22,13 +22,16 @@
   --mode-bike: #0b7a75;
   --on-mode: #ffffff;
 
-  /* Kacheln der Favoriten */
-  --fav-home: #c2327a;
-  --fav-uni: #0b7a75;
-  --fav-sport: #c4432b;
-  --fav-work: #4a55b5;
-  --fav-heart: #a3294a;
-  --fav-star: #8a6100;
+  /* Kacheln der Favoriten: volle Farbe aus dem E.V.-Kalender, in hell und dunkel gleich.
+     Das Icon darauf in der Farbe mit mehr Kontrast. */
+  --fav-home: #ff375f;
+  --fav-uni: #40c8e0;
+  --fav-sport: #ff9f0a;
+  --fav-work: #5e5ce6;
+  --fav-heart: #ff453a;
+  --fav-star: #ffd60a;
+  --on-fav: #1c1c1e;
+  --on-fav-work: #ffffff;
 
   --radius: 10px;
   --space-1: 4px;
@@ -60,11 +63,4 @@
   --mode-train: #f5f5f7;
   --mode-bike: #3fc9be;
   --on-mode: #0b0b0c;
-
-  --fav-home: #f274b4;
-  --fav-uni: #3fc9be;
-  --fav-sport: #ff8a6f;
-  --fav-work: #98a2ff;
-  --fav-heart: #ff7d9c;
-  --fav-star: #e8b23f;
 }
