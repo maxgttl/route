@@ -24,9 +24,9 @@
 
   /* Kacheln der Favoriten: volle Farbe aus dem E.V.-Kalender, in hell und dunkel gleich.
      Das Icon darauf in der Farbe mit mehr Kontrast. */
-  --fav-home: #ff375f;
-  --fav-uni: #40c8e0;
-  --fav-sport: #ff9f0a;
+  --fav-home: #0a84ff;
+  --fav-uni: #ff9f0a;
+  --fav-sport: #30d158;
   --fav-work: #5e5ce6;
   --fav-heart: #ff453a;
   --fav-star: #ffd60a;
