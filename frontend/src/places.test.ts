@@ -16,9 +16,9 @@ describe("gespeicherte Orte", () => {
     expect(saved.recent).toHaveLength(MAX_RECENT);
   });
 
-  it("zeigt Zuhause zuerst und nicht doppelt", () => {
-    const saved = { home: place("h"), recent: [place("a"), place("h")], favorites: [] };
-    expect(suggestions(saved).map((p) => p.id)).toEqual(["h", "a"]);
+  it("zeigt Zuhause, dann Favoriten, dann Zuletzt, keinen doppelt", () => {
+    const saved = { home: place("h"), recent: [place("a"), place("h"), place("u")], favorites: [{ label: "Uni", icon: "uni" as const, place: place("u") }] };
+    expect(suggestions(saved).map((p) => p.id)).toEqual(["h", "u", "a"]);
   });
 
   it("schreibt und liest", () => {

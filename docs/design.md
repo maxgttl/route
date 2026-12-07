@@ -50,6 +50,10 @@ Solange keine Strecke gewählt ist (Mockups A und B kombiniert):
   "Favorit hinzufügen" fragt Ort, Name und Symbol; unter "Bearbeiten" ändert ein Tipp auf die Zeile
   Name und Symbol, "Entfernen" löscht.
 - Suchtreffer: Bahnhöfe mit Zug-Symbol, alles andere mit Stecknadel.
+- Suche auf dem iPhone: Ein Tipp in "Von" oder "Wohin?" öffnet eine eigene Ansicht über der ganzen Seite,
+  das Feld oben mit "Abbrechen", die Treffer darunter bis zur Tastatur. Oben stehen Mein Standort, Zuhause,
+  Favoriten und die letzten Orte; beim Tippen die passenden davon sofort, die Suche ergänzt darunter.
+  Auf dem Mac bleibt die Liste unter dem Feld.
 
 ## Schwarz und Weiß
 

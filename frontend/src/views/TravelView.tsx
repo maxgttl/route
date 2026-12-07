@@ -7,12 +7,12 @@ import { HaltStrip, liveIndex } from "../components/HaltStrip";
 import { MODE_LABEL, MapPane, Timeline, Trip, journeyTitle, useSimRunning } from "../components/Trip";
 import { LinePill, Platform, TimeCell, TrainState, departed, statusOf, stillWaiting } from "../components/trains";
 import { Favorites } from "../components/Favorites";
-import { type Saved, loadSaved, remember, storeSaved, suggestions } from "../places";
+import { type Saved, isHere, loadSaved, remember, storeSaved, suggestions } from "../places";
 import { type Position, originFor } from "../start";
 import { useLocation } from "../useLocation";
 import { useJourneySim } from "../simulation";
 import { Loading, Problem, Section } from "../components/ui";
-import { ChevronIcon, ChevronLeftIcon, LocateIcon, MapIcon, PinIcon, StartIcon, SwapIcon } from "../components/icons";
+import { ChevronIcon, ChevronLeftIcon, HomeIcon, LocateIcon, MapIcon, PinIcon, StartIcon, SwapIcon } from "../components/icons";
 import { clock, countdown, duration } from "../format";
 import type { Theme } from "../theme";
 import { useApi, useNow, useSticky } from "../useApi";
@@ -164,11 +164,11 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
       <div className={route ? undefined : "start-sheet"}>
       {/* Nur Von und Bis, dazwischen der Knopf zum Tauschen */}
       <div className="route-bar">
-        <PlaceField label="Von" icon={<StartIcon size={18} tone="start" />} value={from} saved={saved} onSaved={setSaved} onSelect={(place) => choose("from", place)} />
+        <PlaceField label="Von" here={here} icon={<StartIcon size={18} tone="start" />} value={from} saved={saved} onSaved={setSaved} onSelect={(place) => choose("from", place)} />
         <button className="round" onClick={swap} disabled={!route} aria-label="Von und Bis tauschen" title="Von und Bis tauschen">
           <SwapIcon size={17} />
         </button>
-        <PlaceField label="Bis" placeholder={route ? undefined : "Wohin?"} icon={<PinIcon size={18} tone="end" />} value={to} saved={saved} onSaved={setSaved} onSelect={(place) => choose("to", place)} />
+        <PlaceField label="Bis" here={here} placeholder={route ? undefined : "Wohin?"} icon={<PinIcon size={18} tone="end" />} value={to} saved={saved} onSaved={setSaved} onSelect={(place) => choose("to", place)} />
       </div>
 
       {/* Wie du fährst: nur die Reiter, die zur Strecke passen */}
@@ -233,6 +233,8 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
 /** Ein Feld für Von oder Bis: ohne Beispieltext, das Wort selbst steht im leeren Feld. */
 type PlaceFieldProps = {
   label: string;
+  /** Der Standort, falls bekannt: steht oben in der Auswahl */
+  here: JourneyPlace | null;
   placeholder?: string;
   icon: ReactNode;
   value: JourneyPlace | null;
@@ -243,8 +245,10 @@ type PlaceFieldProps = {
 
 const detail = (place: JourneyPlace) => [KIND_LABEL[place.kind], place.area].filter(Boolean).join(" · ");
 
-function PlaceField({ label, placeholder, icon, value, saved, onSaved, onSelect }: PlaceFieldProps) {
+function PlaceField({ label, here, placeholder, icon, value, saved, onSaved, onSelect }: PlaceFieldProps) {
   const isHome = (place: JourneyPlace) => place.id === saved.home?.id;
+  const favorite = (place: JourneyPlace) => saved.favorites.find((f) => f.place.id === place.id);
+  const own = suggestions(saved);
   return (
     <Search
       label={`${label}: Ort suchen`}
@@ -256,15 +260,23 @@ function PlaceField({ label, placeholder, icon, value, saved, onSaved, onSelect 
       keyOf={(place) => place.id}
       nameOf={(place) => place.name}
       detailOf={detail}
-      iconOf={placeIcon}
+      iconOf={(place) =>
+        isHere(place) ? <LocateIcon size={18} tone="start" /> : isHome(place) ? <HomeIcon size={18} /> : placeIcon(place)
+      }
       onSelect={onSelect}
-      // Beim Antippen: Zuhause und die letzten Orte
-      suggested={suggestions(saved)}
-      suggestedDetail={(place) => (isHome(place) ? "Zuhause" : detail(place))}
-      suggestedAction={(place) => ({
-        label: isHome(place) ? "Entfernen" : "Als Zuhause",
-        run: () => onSaved({ ...saved, home: isHome(place) ? null : place }),
-      })}
+      // Mein Standort, Zuhause, Favoriten und die letzten Orte
+      suggested={here ? [here, ...own] : own}
+      suggestedDetail={(place) =>
+        isHere(place) ? "Standort" : isHome(place) ? "Zuhause" : favorite(place) ? `Favorit · ${favorite(place)!.label}` : detail(place)
+      }
+      suggestedAction={(place) =>
+        isHere(place) || favorite(place)
+          ? null
+          : {
+              label: isHome(place) ? "Entfernen" : "Als Zuhause",
+              run: () => onSaved({ ...saved, home: isHome(place) ? null : place }),
+            }
+      }
       minLength={3}
       delay={450}
       boxed

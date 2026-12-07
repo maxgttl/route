@@ -77,6 +77,8 @@ export const removeFavorite = (saved: Saved, placeId: string): Saved => ({
 export const recentOnly = (saved: Saved): JourneyPlace[] =>
   saved.recent.filter((place) => place.id !== saved.home?.id && !saved.favorites.some((f) => f.place.id === place.id));
 
-/** Die Vorschläge im leeren Feld: Zuhause zuerst, dann die letzten Orte ohne Zuhause. */
-export const suggestions = (saved: Saved): JourneyPlace[] =>
-  saved.home ? [saved.home, ...saved.recent.filter((place) => place.id !== saved.home!.id)] : saved.recent;
+/** Die eigenen Orte für Von und Bis: Zuhause, Favoriten, dann die letzten; jeder nur einmal. */
+export function suggestions(saved: Saved): JourneyPlace[] {
+  const all = [...(saved.home ? [saved.home] : []), ...saved.favorites.map((f) => f.place), ...saved.recent];
+  return all.filter((place, index) => all.findIndex((other) => other.id === place.id) === index);
+}
