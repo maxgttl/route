@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { login } from "../api";
+import { Mark, Wordmark } from "./Logo";
 
 /** Vor der App: einmal den eigenen Zugangscode eingeben, danach merkt ihn sich ein Cookie. */
 export function Gate({ onDone }: { onDone: () => void }) {
@@ -19,7 +20,11 @@ export function Gate({ onDone }: { onDone: () => void }) {
           .finally(() => setBusy(false));
       }}
     >
-      <h1>Route</h1>
+      <Mark />
+      <h1>
+        <Wordmark height={44} />
+      </h1>
+      <p className="sub">Direkter als gedacht.</p>
       <div className="search" data-boxed>
         <input
           type="password"

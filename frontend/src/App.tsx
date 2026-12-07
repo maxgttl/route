@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError, loadStatus } from "./api";
 import { Gate } from "./components/Gate";
+import { Wordmark } from "./components/Logo";
 import { MoonIcon, RefreshIcon, SunIcon } from "./components/icons";
 import { usePage } from "./route";
 import { useTheme } from "./theme";
@@ -39,6 +40,9 @@ export function App() {
   return (
     <div className="app">
       <div className="topbar">
+        <a className="brand" href="#">
+          <Wordmark height={22} />
+        </a>
         {demo && <span className="badge">Demo-Daten</span>}
         <button className="round" onClick={() => setReload(reload + 1)} aria-label="Aktualisieren" title="Aktualisieren">
           <RefreshIcon size={16} />

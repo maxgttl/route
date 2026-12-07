@@ -12,6 +12,12 @@
 - Hell und dunkel: Standard ist die Einstellung des Systems, der Schalter oben rechts
   überschreibt sie (gemerkt im Browser).
 
+## Name und Logo
+
+Die App heißt "umweg" ("Direkter als gedacht."). Der Schriftzug (`components/Logo.tsx`) steht oben links,
+das Symbol (`public/favicon.svg`, heller Grund) mit Schriftzug und Spruch vor der Code-Eingabe. Das Orange
+(`--brand`) gehört nur zum Logo. Die PNG-Symbole entstehen aus derselben Zeichnung ohne runde Ecken.
+
 ## Aufbau
 
 - Eine Seite "Route", dazu das Liniennetz als Unterseite. Keine Seitenleiste.

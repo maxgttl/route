@@ -39,6 +39,9 @@
   --on-fav: #1c1c1e;
   --on-fav-indigo: #ffffff;
 
+  /* Orange des Logos, nur im Logo */
+  --brand: #fa5a28;
+
   --radius: 10px;
   --space-1: 4px;
   --space-2: 8px;

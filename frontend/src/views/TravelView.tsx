@@ -143,7 +143,7 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
   return (
     <>
       {/* Ohne sichtbaren Titel: Von und Bis sind der Kopf der Seite (wie in Apple Karten) */}
-      <h1 className="sr-only">Route</h1>
+      <h1 className="sr-only">umweg</h1>
       {route ? (
         <button className="link back" onClick={back}>
           <ChevronLeftIcon size={14} />

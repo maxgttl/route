@@ -1570,3 +1570,23 @@ code {
 .places li > .add-form {
   width: 100%;
 }
+
+/* Logo: oben links in der Leiste, groß vor der Code-Eingabe */
+.brand {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin-right: auto;
+  color: var(--text);
+}
+.mark {
+  align-self: center;
+}
+.gate h1 {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+}
+.gate p.sub {
+  margin: 0 0 var(--space-3);
+}
