@@ -3,8 +3,8 @@ import { useState } from "react";
 import type { JourneyPlace } from "../api";
 import { loadJourneyPlaces } from "../api";
 import {
-  DEFAULT_COLOR, FAVORITE_COLORS, FAVORITE_ICONS, type Favorite, type FavoriteColor, type FavoriteIcon, HOME_STYLE,
-  type Saved, type Style, addFavorite, recentOnly, removeFavorite,
+  FAVORITE_COLORS, FAVORITE_ICONS, type Favorite, type FavoriteColor, type FavoriteIcon, HOME_STYLE,
+  type Saved, addFavorite, recentOnly, removeFavorite,
 } from "../places";
 import { Search } from "./Search";
 import {
@@ -26,10 +26,11 @@ const COLOR_LABEL: Record<FavoriteColor, string> = {
 
 const where = (place: JourneyPlace) => [place.name, place.area].filter(Boolean).join(" · ");
 
-function Tile({ icon, color }: Style) {
-  const Icon = ICONS[icon];
+/** Ohne Farbe grau; ohne Symbol leer. */
+function Tile({ icon, color }: { icon: FavoriteIcon | null; color?: FavoriteColor | null }) {
+  const Icon = icon ? ICONS[icon] : PlusIcon;
   return (
-    <span className="tile" data-color={color}>
+    <span className="tile" data-color={color ?? undefined}>
       <Icon size={18} />
     </span>
   );
@@ -219,16 +220,18 @@ type FormProps = {
 function FavoriteForm({ initial, named, near, onCancel, onSave }: FormProps) {
   const [place, setPlace] = useState<JourneyPlace | null>(initial?.place ?? null);
   const [label, setLabel] = useState(initial?.label ?? "");
-  const [icon, setIcon] = useState<FavoriteIcon>(initial?.icon ?? "star");
-  // Ohne eigene Wahl folgt die Farbe dem Symbol.
-  const [picked, setPicked] = useState<FavoriteColor | null>(initial?.color ?? null);
-  const color = picked ?? DEFAULT_COLOR[icon];
+  // Beim neuen Favoriten ist nichts vorgewählt; Symbol und Farbe ändern sich nur durch eigene Wahl.
+  const [icon, setIcon] = useState<FavoriteIcon | null>(initial?.icon ?? null);
+  const [color, setColor] = useState<FavoriteColor | null>(initial?.color ?? null);
+  // Welche Auswahl gerade aufgeklappt ist
+  const [open, setOpen] = useState<"icon" | "color" | null>(null);
+  const toggle = (what: "icon" | "color") => setOpen(open === what ? null : what);
   return (
     <form
       className="add-form"
       onSubmit={(event) => {
         event.preventDefault();
-        if (place) onSave({ label: label.trim() || place.name, icon, color, place });
+        if (place && icon && color) onSave({ label: label.trim() || place.name, icon, color, place });
       }}
     >
       {!initial && <PlaceSearch near={near} value={place?.name} onSelect={setPlace} />}
@@ -242,25 +245,58 @@ function FavoriteForm({ initial, named, near, onCancel, onSave }: FormProps) {
           maxLength={30}
         />
       )}
-      <div className="icon-choice" role="group" aria-label="Symbol">
-        {FAVORITE_ICONS.map((name) => (
-          <button type="button" key={name} aria-pressed={name === icon} aria-label={ICON_LABEL[name]} onClick={() => setIcon(name)}>
-            <Tile icon={name} color={color} />
-          </button>
-        ))}
+      {/* Zu sehen ist nur das Gewählte; ein Tipp darauf klappt die Auswahl auf. */}
+      <div className="style-fields">
+        <button type="button" className="style-field" aria-expanded={open === "icon"} onClick={() => toggle("icon")}>
+          <Tile icon={icon} color={color} />
+          {icon ? ICON_LABEL[icon] : "Symbol wählen"}
+        </button>
+        <button type="button" className="style-field" aria-expanded={open === "color"} onClick={() => toggle("color")}>
+          <span className="swatch" data-color={color ?? undefined} />
+          {color ? COLOR_LABEL[color] : "Farbe wählen"}
+        </button>
       </div>
-      <div className="icon-choice" role="group" aria-label="Farbe">
-        {FAVORITE_COLORS.map((name) => (
-          <button type="button" key={name} aria-pressed={name === color} aria-label={COLOR_LABEL[name]} onClick={() => setPicked(name)}>
-            <span className="swatch" data-color={name} />
-          </button>
-        ))}
-      </div>
+      {open === "icon" && (
+        <div className="icon-choice" role="group" aria-label="Symbol">
+          {FAVORITE_ICONS.map((name) => (
+            <button
+              type="button"
+              key={name}
+              aria-pressed={name === icon}
+              aria-label={ICON_LABEL[name]}
+              onClick={() => {
+                setIcon(name);
+                setOpen(null);
+              }}
+            >
+              <Tile icon={name} />
+            </button>
+          ))}
+        </div>
+      )}
+      {open === "color" && (
+        <div className="icon-choice" role="group" aria-label="Farbe">
+          {FAVORITE_COLORS.map((name) => (
+            <button
+              type="button"
+              key={name}
+              aria-pressed={name === color}
+              aria-label={COLOR_LABEL[name]}
+              onClick={() => {
+                setColor(name);
+                setOpen(null);
+              }}
+            >
+              <span className="swatch" data-color={name} />
+            </button>
+          ))}
+        </div>
+      )}
       <div className="add-actions">
         <button type="button" className="link" onClick={onCancel}>
           Abbrechen
         </button>
-        <button type="submit" className="pill-button" disabled={!place}>
+        <button type="submit" className="pill-button" disabled={!place || !icon || !color}>
           Sichern
         </button>
       </div>

@@ -38,7 +38,8 @@ Solange keine Strecke gewählt ist (Mockups A und B kombiniert):
 - Favoriten haben eine Kachel mit Icon, voll in der Farbe (`--fav-*`, Palette des E.V.-Kalenders, kein
   Pastell, keine Transparenz), die einzige Farbe ohne Bedeutung. Das Icon ist #1c1c1e oder weiß, je nach
   Kontrast.
-  Symbol und Farbe sind frei wählbar (Vorschlag: Zuhause blau, Uni orange, Sport grün).
+  Symbol und Farbe sind frei wählbar und ändern einander nie. Zu sehen ist nur das Gewählte, ein Tipp
+  darauf klappt die Auswahl auf; beim neuen Favoriten muss man beides wählen.
   "Favorit hinzufügen" fragt Ort, Name, Symbol und Farbe; unter "Bearbeiten" ändert ein Tipp auf die
   Zeile sie, "Entfernen" löscht.
 
