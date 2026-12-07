@@ -18,6 +18,10 @@ Die App heißt "umweg" ("Direkter als gedacht."). Der Schriftzug (`components/Lo
 das Symbol (`public/favicon.svg`, heller Grund) mit Schriftzug und Spruch vor der Code-Eingabe. Das Orange
 (`--brand`) gehört nur zum Logo. Die PNG-Symbole entstehen aus derselben Zeichnung ohne runde Ecken.
 
+Beim Öffnen zeichnet sich auf hellem Grund der Weg des Symbols, dann erscheint der Punkt (`index.html`,
+`splash.ts`). Nach 1,6 s blendet er aus; Antippen überspringt, bei `prefers-reduced-motion` gibt es keine
+Wartezeit. Die App lädt währenddessen.
+
 ## Aufbau
 
 - Eine Seite "Route", dazu das Liniennetz als Unterseite. Keine Seitenleiste.

@@ -10,8 +10,36 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="umweg" />
     <title>umweg</title>
+    <!-- Startanimation: steht schon hier, damit sie vor dem Laden der App zu sehen ist (src/splash.ts). -->
+    <style>
+      #splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 24px; background: #f4f2eb; color: #111; transition: opacity 0.25s; }
+      #splash.gone { opacity: 0; pointer-events: none; }
+      #splash .way { stroke-dasharray: 100; animation: way 1.2s ease-in-out both; }
+      #splash .end { animation: end 0.3s 1.1s both; }
+      @keyframes way { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+      @keyframes end { from { opacity: 0; } to { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { #splash .way, #splash .end { animation: none; } }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true">
+      <svg width="148" height="148" viewBox="0 0 528 528">
+        <path class="way" pathLength="100" d="M114 360V187A76 74 0 0 1 190 113H360A58 57 0 0 1 418 170V227A64 63 0 0 1 354 290H265A35 35 0 0 0 230 325V428" fill="none" stroke="#111" stroke-width="38" stroke-linecap="round" />
+        <circle class="end" cx="230" cy="428" r="40" fill="#fa5a28" />
+      </svg>
+      <svg width="150" height="33" viewBox="740 200 1140 252">
+        <g fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M764 228V305C764 362 884 362 884 305M884 228V345" />
+          <path d="M944 345V228M944 270C944 214 1048 214 1048 270V345M1048 270C1048 214 1152 214 1152 270V345" />
+          <path d="M1202 228L1250 343L1300 232L1350 343L1398 228" />
+          <path d="M1448 287H1564C1564 251 1540 227 1507 227C1472 227 1448 253 1448 287C1448 321 1472 346 1509 346C1531 346 1547 340 1559 330" />
+          <circle cx="1690" cy="286" r="60" />
+          <path d="M1760 228V362C1760 436 1666 446 1622 406" />
+        </g>
+        <circle cx="1838" cy="338" r="40" fill="#fa5a28" />
+      </svg>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
