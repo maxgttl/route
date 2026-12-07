@@ -118,7 +118,13 @@ class TransitousJourneys:
             "text": text.strip(), "language": "de", "numResults": self.SEARCH_RESULTS,
             "place": f"{near.latitude},{near.longitude}",
         })
-        places = [place for match in (data if isinstance(data, list) else []) if (place := self._place(match))]
+        unique: dict[tuple, Place] = {}
+        for match in data if isinstance(data, list) else []:
+            if place := self._place(match):
+                # Dieselbe Adresse kommt oft mehrfach (ein paar Meter auseinander): nur die erste.
+                unique.setdefault((place.name, place.area, place.kind, round(place.latitude, 3),
+                                   round(place.longitude, 3)), place)
+        places = list(unique.values())
         self._found[key] = (self._clock(), places)
         return places
 
@@ -239,8 +245,14 @@ class TransitousJourneys:
             return None
         kind = _KINDS.get(str(match.get("type")))
         latitude, longitude = match.get("lat"), match.get("lon")
-        if not kind or not match.get("id") or not isinstance(latitude, (int, float)) or not isinstance(longitude, (int, float)):
+        if not kind or not isinstance(latitude, (int, float)) or not isinstance(longitude, (int, float)):
             return None
+        # Adressen kommen ohne ID: dann steht die Lage für den Ort. Haltestellen brauchen ihre ID.
+        identifier = str(match.get("id") or "")
+        if not identifier:
+            if kind == "stop":
+                return None
+            identifier = f"at:{latitude},{longitude}"
         if kind == "stop" and any(mode in _RAIL for mode in match.get("modes") or []):
             kind = "station"
         name = str(match.get("name") or "")
@@ -249,7 +261,7 @@ class TransitousJourneys:
             name = street or name
         areas = [a for a in match.get("areas") or [] if isinstance(a, dict) and a.get("name")]
         area = next((str(a["name"]) for a in areas if a.get("default")), "")
-        return Place(id=str(match["id"]), name=name, kind=kind, latitude=float(latitude),
+        return Place(id=identifier, name=name, kind=kind, latitude=float(latitude),
                      longitude=float(longitude), area=area if area != name else "")
 
     def _aware(self, moment: datetime) -> datetime:

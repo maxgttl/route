@@ -75,7 +75,10 @@ class FakeTransitous:
                  "modes": ["REGIONAL_RAIL", "TRAM"], "areas": [{"name": "Musterstadt", "default": True}]},
                 {"type": "STOP", "name": "Lindenallee", "id": "demo_linden", "lat": 50.008, "lon": 10.02, "modes": ["TRAM"]},
                 {"type": "ADDRESS", "name": "Lindenallee", "street": "Lindenallee", "houseNumber": "12",
-                 "id": "adr_12", "lat": 50.009, "lon": 10.021, "areas": [{"name": "Musterstadt", "default": True}]},
+                 "id": "", "lat": 50.009, "lon": 10.021, "areas": [{"name": "Musterstadt", "default": True}]},
+                # Dieselbe Adresse ein zweites Mal, ein paar Meter daneben (so antwortet MOTIS oft)
+                {"type": "ADDRESS", "name": "Lindenallee", "street": "Lindenallee", "houseNumber": "12",
+                 "id": "", "lat": 50.00901, "lon": 10.02101, "areas": [{"name": "Musterstadt", "default": True}]},
                 {"type": "STOP", "name": "ohne Lage", "id": "x"},
             ]
         depart = datetime.fromisoformat(query["time"]).astimezone(ZONE).replace(tzinfo=None)
@@ -122,8 +125,8 @@ class SearchTest(unittest.TestCase):
         self.assertEqual([(p.id, p.name, p.kind, p.area) for p in found], [
             ("demo_hbf", "Musterstadt Hbf", "station", "Musterstadt"),  # hält ein Zug: Bahnhof
             ("demo_linden", "Lindenallee", "stop", ""),
-            ("adr_12", "Lindenallee 12", "address", "Musterstadt"),
-        ])  # ohne Lage fällt weg
+            ("at:50.009,10.021", "Lindenallee 12", "address", "Musterstadt"),
+        ])  # ohne Lage fällt weg, die doppelte Adresse auch
         path, query = fake.calls[0]
         self.assertEqual((path, query["text"], query["place"]), ("/api/v1/geocode", "linden", "50.0,10.0"))
         self.assertEqual(fake.headers["User-Agent"], USER_AGENT)
