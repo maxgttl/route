@@ -1573,3 +1573,9 @@ code {
 .use-location .ui-icon {
   color: var(--accent);
 }
+
+/* Auf dem Pink ist dunkle Schrift besser lesbar als weiße. */
+.pill[data-mode="tram"],
+.pill[data-mode="bus"] {
+  color: #0b0b0c;
+}

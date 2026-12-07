@@ -17,13 +17,13 @@
   --bad: #d70015;
 
   /* Verkehrsarten (Karte, Zeitstrahl, Linien); zu Fuß im Akzent */
-  --mode-tram: #8e3fc4;
+  --mode-tram: #ff6b9d;
   --mode-train: #000000; /* wie Text: Rot heißt Ausfall */
   --mode-bike: #0b7a75;
   --on-mode: #ffffff;
 
-  /* Orange des Logos, nur im Logo */
-  --brand: #fa5a28;
+  /* Pink des Logos; die Straßenbahnen haben es auch */
+  --brand: #ff6b9d;
 
   --radius: 4px;
   --space-1: 4px;
@@ -51,7 +51,7 @@
   --warn: #ff9f0a;
   --bad: #ff6961;
 
-  --mode-tram: #c27cf0;
+  --mode-tram: #ff6b9d;
   --mode-train: #ffffff;
   --mode-bike: #3fc9be;
   --on-mode: #0b0b0c;

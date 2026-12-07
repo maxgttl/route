@@ -15,8 +15,8 @@
 ## Name und Logo
 
 Die App heißt "umweg" ("Direkter als gedacht."). Der Schriftzug (`components/Logo.tsx`) steht oben links,
-das Symbol (`public/favicon.svg`, heller Grund) mit Schriftzug und Spruch vor der Code-Eingabe. Das Orange
-(`--brand`) gehört nur zum Logo. Die PNG-Symbole entstehen aus derselben Zeichnung ohne runde Ecken.
+das Symbol (`public/favicon.svg`, heller Grund) mit Schriftzug und Spruch vor der Code-Eingabe. Das Pink
+(`--brand`, #ff6b9d) trägt der Punkt im Logo, und in derselben Farbe fahren die Straßenbahnen. Die PNG-Symbole entstehen aus derselben Zeichnung ohne runde Ecken.
 
 Beim Öffnen zeichnet sich auf hellem Grund der Weg des Symbols, dann erscheint der Punkt (`index.html`,
 `splash.ts`). Nach 1,6 s blendet er aus; Antippen überspringt, bei `prefers-reduced-motion` gibt es keine
@@ -154,7 +154,7 @@ Die Farbe bedeutet die Art und steht überall gleich: auf der Karte, im Zeitstra
 Die Werte stehen in `tokens.css`.
 
 - Zu Fuß: Akzent (Blau), gepunktet.
-- Straßenbahn und Bus: Lila (`--mode-tram`).
+- Straßenbahn und Bus: Pink wie der Punkt im Logo (`--mode-tram`), Schrift darauf dunkel.
 - Rad: Petrol (`--mode-bike`).
 - Zug: Textfarbe (`--mode-train`). Rot bleibt für Ausfälle reserviert.
 
