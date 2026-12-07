@@ -1,0 +1,55 @@
+/* Die einzige Stelle für Farben, Abstände und Radien (docs/design.md). */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fill: #f0f0f3;
+  --select: #e4e4e9;
+  --line: #e5e5ea;
+  /* Eingabefelder mit Rand (Von und Bis) */
+  --field: #ffffff;
+  --field-border: #c7c7cc;
+  --text: #1d1d1f;
+  --sub: #6e6e73;
+  --accent: #0066cc;
+  --on-accent: #ffffff;
+  --ok: #248a3d;
+  --warn: #b25000;
+  --bad: #d70015;
+
+  /* Verkehrsarten (Karte, Zeitstrahl, Linien); zu Fuß im Akzent */
+  --mode-tram: #8e3fc4;
+  --mode-train: #1d1d1f; /* wie Text: Rot heißt Ausfall */
+  --mode-bike: #0b7a75;
+  --on-mode: #ffffff;
+
+  --radius: 10px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1c1c1e;
+  --fill: #2c2c2e;
+  --select: #3a3a3d;
+  --line: #38383a;
+  --field: #2c2c2e;
+  --field-border: #000000;
+  --text: #f5f5f7;
+  --sub: #a1a1a6;
+  --accent: #409cff;
+  --on-accent: #0b0b0c;
+  --ok: #30d158;
+  --warn: #ff9f0a;
+  --bad: #ff6961;
+
+  --mode-tram: #c27cf0;
+  --mode-train: #f5f5f7;
+  --mode-bike: #3fc9be;
+  --on-mode: #0b0b0c;
+}

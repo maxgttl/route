@@ -1,0 +1,20 @@
+[project]
+name = "route"
+version = "0.1.0"
+description = "Verbindungen von Ort zu Ort für Familie und Freunde"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.165.0",
+    "uvicorn>=0.55.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+]

@@ -1,0 +1,340 @@
+"""Die API der Route-App. Start lokal: uv run python -m route.api [--demo]
+
+Endpunkte (alle nur lesend):
+  GET /api/status          zeigt, ob erfundene Demo-Daten laufen
+  GET /api/journey/places  Orte für Von und Bis (?q=): Haltestellen, Bahnhöfe, Adressen, Zuhause
+  GET /api/journeys        Verbindungen (?from=&to= IDs aus der Suche; ?mode=all|tram|walk|bike,
+                           ohne mode nur die passenden Reiter; ?shift=;
+                           ?mode=train&line=&at=&actual= Halte eines Zuges der DB-Tafel)
+  GET /api/trains          Zugtafel der DB (?from=&from_name=&to=&to_name=; ?shift= Stunden früher/später)
+  GET /api/map             Liniennetz: Mitte, Haltestellen und Linien
+"""
+
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import uvicorn
+from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from route.config import Location, db_credentials
+from route.db_openboards import DbOpenBoards
+from route.demo import DEMO_DOORSTEP, HOME, DemoJourneys, DemoTrains, DemoTransit
+from route.journey import MODES, SAME_TRAIN, TRAIN, Journey, JourneyError, JourneyPort, best, fitting_modes, same_place, same_train
+from route.journey import Place as JourneyPlace
+from route.trains import Connection, Station, TrainError, TrainPort
+from route.transit import Line, Network, Point, TransitError, TransitPort
+from route.transitous import TransitousJourneys
+
+HOST = "127.0.0.1"
+PORT = 8766
+# So viele Stunden darf die Zugtafel zurück bzw. voraus blättern.
+SHIFT_LIMIT = (6, 24)
+# Ergebnis von `npm run build`
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+# Ohne "Zuhause" sucht die Ortssuche rund um die Mitte Deutschlands.
+GERMANY = Location("Deutschland", 51.16, 10.45)
+
+
+class FreshFiles(StaticFiles):
+    """Der Browser fragt bei jedem Aufruf nach, ob es eine neue Version gibt.
+
+    Sonst zeigt er nach einem Neubau der Oberfläche oft noch die alte an.
+    """
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+@dataclass(frozen=True)
+class Sources:
+    """Woher die Daten kommen. Im Demo-Modus und in Tests sind es andere Quellen."""
+
+    center: Location = GERMANY  # Mitte der Karte und der Ortssuche
+    trains: TrainPort | None = None
+    transit: TransitPort | None = None  # Haltestellen und Linien für die Karte; None = noch keine Quelle
+    journeys: JourneyPort | None = None  # Orte und Verbindungen; None = keine Quelle
+    doorstep: Location | None = None  # "Zuhause"; bisher nur im Demo-Modus
+    now: Callable[[], datetime] = datetime.now
+    demo: bool = False
+
+
+def real_sources() -> Sources:
+    return Sources(trains=DbOpenBoards(db_credentials), journeys=TransitousJourneys())
+
+
+def demo_sources() -> Sources:
+    return Sources(center=HOME, trains=DemoTrains(), transit=DemoTransit(), journeys=DemoJourneys(),
+                   doorstep=DEMO_DOORSTEP, demo=True)
+
+
+def _naive(moment: datetime) -> datetime:
+    """Zeiten ohne Zone sind Ortszeit wie überall in der App; mit Zone werden sie umgerechnet."""
+    return moment.astimezone().replace(tzinfo=None) if moment.tzinfo else moment
+
+
+def _iso(moment: datetime | None) -> str | None:
+    return moment.isoformat() if moment else None
+
+
+def station_json(station: Station | None) -> dict | None:
+    return None if station is None else {"eva": station.eva, "name": station.name}
+
+
+def connection_json(connection: Connection) -> dict:
+    return {
+        "id": connection.id,
+        "line": connection.line,
+        "category": connection.category,
+        "direction": connection.direction,
+        "departure": connection.departure.isoformat(),
+        "departure_actual": _iso(connection.departure_actual),
+        "delay": connection.delay_minutes,
+        "platform": connection.platform,
+        "planned_platform": connection.planned_platform,
+        "platform_changed": connection.platform_changed,
+        "arrival": _iso(connection.arrival),
+        "arrival_actual": _iso(connection.arrival_actual),
+        "arrival_delay": connection.arrival_delay_minutes,
+        "arrival_platform": connection.arrival_platform,
+        "cancelled": connection.cancelled,
+        "stops": list(connection.stops),
+        "reason": connection.reason,
+    }
+
+
+def journey_place_json(place: JourneyPlace) -> dict:
+    """Ein Ort für Von und Nach, ohne Koordinaten: Die Oberfläche schickt nur die ID zurück."""
+    return {"id": place.id, "name": place.name, "kind": place.kind, "area": place.area}
+
+
+def journey_json(journey: Journey) -> dict:
+    """Eine Verbindung; Punkte als [Länge, Breite] wie bei der Karte."""
+    return {
+        "mode": journey.mode,
+        "leave": journey.leave.isoformat(),
+        "arrive": journey.arrive.isoformat(),
+        "transfers": journey.transfers,
+        "legs": [
+            {"mode": leg.mode, "start": leg.start.isoformat(), "end": leg.end.isoformat(), "minutes": leg.minutes,
+             "from": leg.origin, "to": leg.destination, "line": leg.line, "direction": leg.direction,
+             "halts": [{"name": halt.name, "position": [halt.position[1], halt.position[0]], "time": _iso(halt.time)}
+                       for halt in leg.halts],
+             "path": [[point[1], point[0]] for point in leg.path]}
+            for leg in journey.legs
+        ],
+    }
+
+
+def network_json(network: Network) -> dict:
+    """Haltestellen und Linien als GeoJSON-taugliche Werte: [Länge, Breite] wie bei MapLibre."""
+
+    def lon_lat(point: Point) -> list[float]:
+        return [point[1], point[0]]
+
+    def names(line: Line) -> list[str]:
+        return [stop.name for stop_id in line.terminus if (stop := network.stop(stop_id))]
+
+    return {
+        "stops": [
+            {"id": stop.id, "name": stop.name, "position": lon_lat(stop.position),
+             "lines": [line.name for line in network.lines if stop.id in line.stops]}
+            for stop in network.stops
+        ],
+        "lines": [
+            {"id": line.id, "name": line.name, "kind": line.kind, "path": [lon_lat(p) for p in line.path],
+             "stops": list(line.stops), "from": names(line)[0], "to": names(line)[-1]}
+            for line in network.lines
+        ],
+    }
+
+
+def create_app(sources: Sources | None = None) -> FastAPI:
+    sources = sources or real_sources()
+    # Ohne die automatischen Doku-Seiten: Sie laden Skripte aus dem Internet.
+    app = FastAPI(title="Route", docs_url=None, redoc_url=None, openapi_url=None)
+    # Vorerst nur Anfragen an den eigenen Rechner; schützt vor "DNS Rebinding".
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+    @app.get("/api/status")
+    def status(response: Response) -> dict:
+        response.headers["Cache-Control"] = "no-store"
+        return {"demo": sources.demo}
+
+    # Orte aus der Suche, nach ID: Die Oberfläche schickt nur IDs, keine Koordinaten.
+    known_places: dict[str, JourneyPlace] = {}
+    # Bahnhöfe der DB zu Ortsnamen (für den Reiter "Zug"); None = kein Bahnhof der DB
+    db_stations: dict[str, Station | None] = {}
+
+    def doorstep() -> JourneyPlace | None:
+        spot = sources.doorstep
+        return None if spot is None else JourneyPlace("home", "Zuhause", "home", spot.latitude, spot.longitude)
+
+    def remember(place: JourneyPlace) -> JourneyPlace:
+        if len(known_places) > 2000:  # nicht endlos wachsen lassen
+            known_places.clear()
+        known_places[place.id] = place
+        return place
+
+    def db_station(place: JourneyPlace) -> Station | None:
+        """Der Bahnhof der DB mit genau diesem Namen, für die Tafel unter "Zug"."""
+        if place.kind != "station" or sources.trains is None:
+            return None
+        if place.name not in db_stations:
+            try:
+                matches = sources.trains.stations(place.name)
+            except TrainError:
+                return None  # beim nächsten Mal noch einmal versuchen
+            wanted = place.name.casefold()
+            db_stations[place.name] = next((s for s in matches if s.name.casefold() == wanted), None)
+        return db_stations[place.name]
+
+    @app.get("/api/journey/places")
+    def journey_places(response: Response, q: str = Query(min_length=2, max_length=80)) -> dict:
+        response.headers["Cache-Control"] = "no-store"
+        home = doorstep()
+        result = [home] if home and "zuhause".startswith(q.strip().casefold()) else []
+        if sources.journeys is None:
+            return {"places": [journey_place_json(p) for p in result], "error": "Keine Quelle für Orte eingerichtet"}
+        try:
+            result += [remember(p) for p in sources.journeys.search(q, sources.doorstep or sources.center)]
+        except JourneyError as error:
+            return {"places": [journey_place_json(p) for p in result], "error": str(error)}
+        return {"places": [journey_place_json(p) for p in result], "error": None}
+
+    @app.get("/api/journeys")
+    def journeys(
+        response: Response,
+        origin_id: str | None = Query(None, alias="from", max_length=200),
+        target_id: str | None = Query(None, alias="to", max_length=200),
+        mode: str | None = Query(None, pattern="^(" + "|".join((*MODES, "all", TRAIN)) + ")$"),
+        shift: int = Query(0, ge=0, le=SHIFT_LIMIT[1]),
+        line: str = Query("", max_length=20),
+        at: datetime | None = Query(None),
+        actual: datetime | None = Query(None),
+    ) -> dict:
+        response.headers["Cache-Control"] = "no-store"
+        if sources.journeys is None:
+            raise HTTPException(status_code=503, detail="Keine Quelle für Verbindungen eingerichtet")
+        result: dict = {"origin": None, "destination": None, "modes": [], "stations": None,
+                        "journeys": [], "best": None, "missing": [], "error": None}
+        if not origin_id or not target_id:
+            raise HTTPException(status_code=422, detail="Von und Nach fehlen")
+        home = doorstep()
+        places = {**known_places, **({"home": home} if home else {})}
+        if origin_id not in places or target_id not in places:
+            raise HTTPException(status_code=404, detail="Ort nicht mehr bekannt, bitte neu suchen")
+        origin, destination = places[origin_id], places[target_id]
+        if same_place(origin, destination):
+            raise HTTPException(status_code=422, detail="Von und Bis sind derselbe Ort")
+        result.update(origin=journey_place_json(origin), destination=journey_place_json(destination))
+
+        # Reiter: "Alle" immer, "Zug" für zwei Bahnhöfe der DB, sonst nach Luftlinie
+        fitting = fitting_modes(origin, destination)
+        stations = (db_station(origin), db_station(destination))
+        modes = ["all"] + (["train"] if all(stations) else []) + list(fitting)
+        result.update(modes=modes)
+        if all(stations):
+            result["stations"] = {"from": station_json(stations[0]), "to": station_json(stations[1])}
+        if mode is None:
+            return result  # nur die Reiter, noch keine Anfrage an die Quelle
+        if mode not in modes:
+            return {**result, "error": "Diese Art passt nicht zu dieser Strecke"}
+        if mode == TRAIN:
+            return {**result, **train_halts(origin, destination, line, at, actual)}
+
+        # "Alle": durchgehende Verbindungen und, wo es passt, zu Fuß und Rad zum Vergleich.
+        depart = sources.now() + timedelta(hours=shift)
+        found: list[Journey] = []
+        errors: list[str] = []
+        for kind in (["all", *(m for m in ("walk", "bike") if m in fitting)] if mode == "all" else [mode]):
+            try:
+                found += sources.journeys.journeys(origin, destination, kind, depart)
+            except JourneyError as error:
+                if mode == "all":
+                    result["missing"].append({"mode": kind, "reason": str(error)})
+                errors.append(str(error))
+        if not found:
+            return {**result, "missing": [], "error": errors[0] if errors else "Keine Verbindung gefunden"}
+        suggestion = best(found, sources.now())
+        result.update(journeys=[journey_json(j) for j in found],
+                      best=found.index(suggestion) if suggestion else None)
+        return result
+
+    def train_halts(origin: JourneyPlace, destination: JourneyPlace, line: str,
+                    at: datetime | None, actual: datetime | None) -> dict:
+        """Ein Zug der DB-Tafel mit Halten, Zeiten und Strecke von Transitous (nur auf Antippen)."""
+        if not line or at is None:
+            raise HTTPException(status_code=422, detail="Für die Halte fehlen Linie und Abfahrt")
+        at, actual = _naive(at), _naive(actual) if actual else None
+        try:
+            found = sources.journeys.journeys(origin, destination, TRAIN, min(at, actual or at) - SAME_TRAIN)
+        except JourneyError as error:
+            return {"error": str(error)}
+        leg = same_train(found, line, at, actual)
+        if leg is None:
+            return {"error": f"Transitous kennt die Halte des {line} um {at:%H:%M} nicht"}
+        return {"journeys": [journey_json(Journey(TRAIN, (leg,)))], "best": 0}
+
+    @app.get("/api/trains")
+    def trains(
+        response: Response,
+        origin_eva: str = Query(alias="from", pattern=r"^\d{1,10}$"),
+        origin_name: str = Query("", alias="from_name", max_length=80),
+        target_eva: str | None = Query(None, alias="to", pattern=r"^\d{1,10}$"),
+        target_name: str = Query("", alias="to_name", max_length=80),
+        shift: int = Query(0, ge=-SHIFT_LIMIT[0], le=SHIFT_LIMIT[1]),
+    ) -> dict:
+        response.headers["Cache-Control"] = "no-store"
+        # "Früher" und "Später": die Tafel beginnt `shift` Stunden vor oder nach jetzt.
+        start = sources.now() + timedelta(hours=shift)
+        origin = Station(origin_eva, origin_name or origin_eva)
+        destination = Station(target_eva, target_name or target_eva) if target_eva else None
+        result: dict = {"origin": station_json(origin), "destination": station_json(destination),
+                        "connections": [], "error": None,
+                        "start": start.replace(second=0, microsecond=0).isoformat(timespec="minutes")}
+        if sources.trains is None:
+            return {**result, "error": "Keine Zugdatenquelle eingerichtet"}
+        try:
+            found = sources.trains.connections(origin, destination, start)
+        except TrainError as error:
+            # Kein HTTP-Fehler: Die Oberfläche zeigt den Grund in der Karte.
+            return {**result, "error": str(error)}
+        return {**result, "connections": [connection_json(c) for c in found]}
+
+    @app.get("/api/map")
+    def transit_map(response: Response) -> dict:
+        """Mitte der Karte und, falls es eine Quelle gibt, Haltestellen und Linien."""
+        response.headers["Cache-Control"] = "no-store"
+        center = sources.center
+        result: dict = {
+            "center": {"name": center.name, "position": [center.longitude, center.latitude]},
+            "configured": sources.transit is not None,
+            "stops": [],
+            "lines": [],
+            "error": None,
+        }
+        if sources.transit is None:
+            return result
+        try:
+            return {**result, **network_json(sources.transit.network(center))}
+        except TransitError as error:
+            return {**result, "error": str(error)}
+
+    # Nach den API-Routen: alles andere ist die gebaute Oberfläche.
+    if FRONTEND.is_dir():
+        app.mount("/", FreshFiles(directory=FRONTEND, html=True))
+
+    return app
+
+
+if __name__ == "__main__":
+    app = create_app(demo_sources() if "--demo" in sys.argv else real_sources())
+    # Ohne Zugriffsprotokoll: Die Adressen der Anfragen enthalten Suchtexte.
+    uvicorn.run(app, host=HOST, port=PORT, access_log=False)

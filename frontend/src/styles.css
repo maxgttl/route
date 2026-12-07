@@ -1,0 +1,1305 @@
+/* Aufbau und Aussehen; Farben und Abstände stehen in tokens.css (docs/design.md). */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.sub {
+  color: var(--sub);
+}
+
+.problem {
+  color: var(--bad);
+}
+
+code {
+  font-size: 0.9em;
+}
+
+/* ------------------------------------------------------------ Rahmen */
+/* Oben rechts: Demo-Hinweis, Aktualisieren, Hell/Dunkel */
+.topbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--fill);
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.content {
+  min-width: 0;
+  padding: var(--space-4) var(--space-8) var(--space-6);
+}
+
+.content > section {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+/* ------------------------------------------------------------ Bausteine */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.page-head h1 {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.page-head .sub {
+  margin-top: var(--space-1);
+  font-size: 16px;
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section {
+  margin-bottom: var(--space-8);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 28px;
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.section h2 {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Früher / Jetzt / Später */
+.pager {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.pager .pill-button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.more-button {
+  display: block;
+  margin: var(--space-4) auto 0;
+}
+
+.section h2 a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .section h2 a:hover {
+    color: var(--text);
+  }
+}
+
+.big {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.source {
+  font-size: 12px;
+}
+
+/* Knöpfe: rund mit Icon, Pille mit Text, Segmente */
+.round {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--text);
+}
+
+.round.accent,
+.round[data-state="playing"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.round[data-state="loading"] {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.pill-button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--fill);
+  font-size: 14px;
+}
+
+@media (hover: hover) {
+  .round:hover:not(:disabled),
+  .pill-button:hover:not(:disabled),
+  .button:hover:not(:disabled) {
+    filter: brightness(0.95);
+  }
+}
+
+.segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--fill);
+}
+
+.segments button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-size: 13px;
+}
+
+.segments button[aria-pressed="true"] {
+  background: var(--bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  font-weight: 500;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Suche mit Vorschlägen */
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 220px;
+  height: 34px;
+  padding: 0 var(--space-3);
+  border-radius: 9px;
+  background: var(--fill);
+  color: var(--sub);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  outline: none;
+}
+
+.results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.15);
+}
+
+.results p {
+  padding: var(--space-2);
+}
+
+.results ul {
+  list-style: none;
+}
+
+.results button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 6px var(--space-2);
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+
+.results button .sub {
+  font-size: 12px;
+}
+
+@media (hover: hover) {
+  .results button:hover {
+    background: var(--fill);
+  }
+}
+
+/* ------------------------------------------------------------ Listen */
+.departures {
+  list-style: none;
+}
+
+.departures li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.departures li:last-child {
+  border-bottom: 0;
+}
+
+.departures li[data-past] {
+  opacity: 0.5;
+}
+
+.time {
+  flex: none;
+  min-width: 70px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.time[data-struck] {
+  text-decoration: line-through;
+}
+
+.what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.what .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.what .sub {
+  font-size: 13px;
+}
+
+.ui-icon[data-tone] {
+  color: var(--tone, currentColor);
+}
+
+/* Von und Bis: Start im Akzent, Ziel in Textfarbe, wie auf der Karte */
+[data-tone="start"] { --tone: var(--accent); }
+[data-tone="end"] { --tone: var(--text); }
+
+/* ------------------------------------------------------------ Züge */
+.state[data-status="ok"] {
+  color: var(--ok);
+}
+
+.state[data-status="late"] {
+  color: var(--warn);
+}
+
+.state[data-status="cancelled"] {
+  color: var(--bad);
+}
+
+.pill {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill.long {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.time-cell {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-cell .state {
+  font-size: 12px;
+}
+
+[data-changed] {
+  color: var(--warn);
+}
+
+/* Ein Zug der Tafel lässt sich antippen; der gewählte steht oben mit seinen Halten. */
+.departures li[role="button"] {
+  margin: 0 -8px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* Kleiner Winkel rechts: Die Zeile führt zu mehr (wie eine Liste in iOS). */
+.departures li[role="button"]::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 0 -4px;
+  border-top: 1.6px solid var(--sub);
+  border-right: 1.6px solid var(--sub);
+  transform: rotate(45deg);
+  opacity: 0.7;
+}
+
+.departures li[role="button"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Gewählter Zug: leicht hinterlegt wie die Auswahl im Zeitstrahl */
+.departures li[aria-pressed="true"] {
+  background: var(--select);
+  border-bottom-color: transparent;
+}
+
+.departures li[aria-pressed="true"] .title {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .departures li[role="button"]:hover:not([aria-pressed="true"]) {
+    background: var(--fill);
+  }
+}
+
+/* Platz für die feste Kopfzeile auf dem iPhone, wenn der Zug nach oben geholt wird */
+.scroll-anchor {
+  scroll-margin-top: calc(env(safe-area-inset-top) + 64px);
+}
+
+.next-train .strip {
+  margin-top: var(--space-4);
+}
+
+.train-map {
+  margin-top: var(--space-3);
+}
+
+.train-map .journey-map {
+  height: 300px;
+}
+
+.departures .end {
+  min-width: 80px;
+  text-align: right;
+}
+
+/* Mac: Von und Bis nebeneinander, das Tausch-Symbol zeigt quer auf beide Felder (⇄) */
+.route-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-8);
+}
+
+.route-bar .search {
+  flex: 1;
+  min-width: 0;
+}
+
+.route-bar > .round svg {
+  transform: rotate(90deg);
+}
+
+/* iPhone: untereinander, das Symbol zeigt nach oben und unten (⇅) */
+@media (max-width: 720px) {
+  .route-bar {
+    flex-wrap: wrap;
+  }
+
+  .route-bar .search:last-child {
+    flex-basis: 100%;
+  }
+
+  .route-bar > .round svg {
+    transform: none;
+  }
+}
+
+/* Von und Bis: Box mit Rand wie ein Formularfeld, beim Tippen ein Ring im Akzent */
+.search[data-boxed] {
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 15px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.search[data-boxed]:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.search[data-boxed] input::placeholder {
+  color: var(--sub);
+}
+
+.next-train .now {
+  flex-wrap: wrap;
+}
+
+.next-train .now > .state {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.note {
+  margin-top: var(--space-3);
+  color: var(--warn);
+}
+
+/* ------------------------------------------------------------ Schmal (iPhone) */
+@media (max-width: 720px) {
+  /* Feste Leiste oben mit Hintergrund, damit beim Scrollen nichts darüberliegt; Tippflächen 44 px */
+  .topbar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 30;
+    padding: calc(env(safe-area-inset-top) + 6px) var(--space-4) 6px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .topbar .round {
+    width: 44px;
+    height: 44px;
+  }
+
+  .content {
+    padding: calc(env(safe-area-inset-top) + 72px) var(--space-4) var(--space-8);
+  }
+
+  .page-head h1 {
+    font-size: 26px;
+  }
+
+  /* Gleis und Ankunft fallen weg; Zeit, Linie, Richtung und Countdown bleiben. */
+  .departures li > :nth-child(n + 4):not(:last-child) {
+    display: none;
+  }
+
+  /* Zwei Zeilen je Zug: oben die Linie, darunter Ziel und Grund über die ganze Breite */
+  .departures li {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "time pill end chev"
+      "time what end chev";
+    gap: 3px 10px;
+  }
+
+  .departures li > .time-cell {
+    grid-area: time;
+    min-width: 0;
+  }
+
+  .departures li > .pill {
+    grid-area: pill;
+    justify-self: start;
+  }
+
+  .departures li > .what {
+    grid-area: what;
+  }
+
+  .departures li > .end {
+    grid-area: end;
+    min-width: 0;
+  }
+
+  .departures li[role="button"]::after {
+    grid-area: chev;
+  }
+
+  /* Status ("+7", "pünktlich") oben rechts, statt allein in einer eigenen Zeile */
+  .next-train .now {
+    position: relative;
+    padding-right: 72px;
+  }
+
+  .next-train .now > .state {
+    position: absolute;
+    top: 4px;
+    right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Karte und Linien */
+.transit-map {
+  position: relative;
+  height: clamp(320px, 55vh, 560px);
+  margin-bottom: var(--space-6);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--fill);
+}
+
+.transit-map .maplibregl-ctrl-group,
+.journey-map .maplibregl-ctrl-group {
+  background: var(--bg);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.transit-map .maplibregl-ctrl-group button + button,
+.journey-map .maplibregl-ctrl-group button + button {
+  border-top-color: var(--line);
+}
+
+/* Spezifischer als MapLibres eigenes CSS, das erst mit der Karte nachgeladen wird. */
+.transit-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
+.journey-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background-color: var(--bg);
+  color: var(--sub);
+  font-size: 11px;
+}
+
+.transit-map .maplibregl-ctrl-attrib a,
+.journey-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+[data-theme="dark"] .transit-map .maplibregl-ctrl-icon,
+[data-theme="dark"] .transit-map .maplibregl-ctrl-attrib-button,
+[data-theme="dark"] .journey-map .maplibregl-ctrl-icon,
+[data-theme="dark"] .journey-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
+.line-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line-list li {
+  border-bottom: 1px solid var(--line);
+}
+
+.line-list li:last-child {
+  border-bottom: 0;
+}
+
+.line-list button {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.line-list .pill {
+  justify-self: start;
+}
+
+.line-list button[aria-pressed="true"] .pill {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Wie du fährst: die Reiter */
+.travel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+/* Tür zu Tür: die Zeit zum Losgehen groß im Akzent */
+.journey .now .leave {
+  color: var(--accent);
+}
+
+/* "Alle": jeder Weg eine Zeile auf derselben Zeitachse */
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline > button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 -8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.timeline .row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: 14px;
+}
+
+.timeline .row-head .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.timeline .row-facts {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.timeline .row-facts b {
+  font-weight: 600;
+}
+
+.timeline .row-head .sub {
+  font-size: 13px;
+}
+
+/* "Am schnellsten da", "Kürzeste Fahrt": kleiner Hinweis neben den Linien */
+.tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.timeline > button[aria-pressed="true"] .tag {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.missing-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
+  margin: var(--space-2) 0 0;
+  font-size: 13px;
+}
+
+/* Gewählte Verbindung: leicht hinterlegt, wie die gewählte Zeile der Tafel */
+.timeline > button[aria-pressed="true"] {
+  background: var(--select);
+  border-bottom-color: transparent;
+}
+
+.timeline > button[aria-pressed="true"] .title {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.timeline .bars {
+  position: relative;
+  height: 12px;
+}
+
+.timeline .bars span {
+  position: absolute;
+  top: 2px;
+  height: 8px;
+  min-width: 4px;
+  border-radius: 4px;
+  background: var(--sub);
+  opacity: 0.45;
+}
+
+.timeline .bars [data-mode="walk"] {
+  top: 4px;
+  height: 4px;
+  background: radial-gradient(circle, var(--sub) 1.5px, transparent 2px) 0 50% / 6px 4px repeat-x;
+}
+
+.timeline > button[aria-pressed="true"] .bars span {
+  opacity: 1;
+}
+
+/* Jeder Abschnitt in der Farbe seiner Art (wie auf der Karte), die gewählte Zeile kräftig */
+.timeline > button[aria-pressed="true"] .bars [data-mode="walk"] {
+  background-image: radial-gradient(circle, var(--accent) 1.5px, transparent 2px);
+}
+
+.timeline .bars [data-mode="tram"],
+.timeline .bars [data-mode="bus"] {
+  background: var(--mode-tram);
+}
+
+.timeline .bars [data-mode="train"] {
+  background: var(--mode-train);
+}
+
+.timeline .bars [data-mode="bike"] {
+  background: var(--mode-bike);
+}
+
+.timeline .axis {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 4px;
+  color: var(--sub);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "jetzt": kurzer Strich im Akzent in jeder Zeile, beschriftet an der Achse */
+.timeline .bars i {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.timeline .axis .now {
+  color: var(--accent);
+}
+
+.journey-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: stretch;
+}
+
+.steps {
+  margin: var(--space-2) 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: 5px 0 5px 0;
+  font-size: 14px;
+}
+
+.steps time {
+  font-variant-numeric: tabular-nums;
+}
+
+.steps .pill {
+  margin-right: 2px;
+}
+
+/* Linien in der Farbe ihrer Art, wie auf der Karte */
+.pill[data-mode] {
+  border-color: transparent;
+  color: var(--on-mode);
+}
+
+.pill[data-mode="tram"],
+.pill[data-mode="bus"] {
+  background: var(--mode-tram);
+}
+
+.pill[data-mode="train"] {
+  background: var(--mode-train);
+}
+
+.map-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  font-size: 13px;
+}
+
+/* "Karte und genaue Zeiten" beim Zug: runder Knopf mit Kartensymbol unter der Achse */
+.train-actions {
+  margin: var(--space-2) 0 0;
+}
+
+.train-actions .pill-button {
+  color: var(--accent);
+}
+
+/* ------------------------------------------------------------ Halte als Achse */
+@property --done {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
+}
+
+.strip {
+  --halt-color: var(--mode-tram);
+  /* Luft links und rechts, damit die Punkte an den Enden nicht abgeschnitten werden */
+  margin: var(--space-2) 8px var(--space-1);
+  font-size: 12px;
+}
+
+.strip[data-mode="train"] {
+  --halt-color: var(--mode-train);
+}
+
+.strip[data-mode="bike"] {
+  --halt-color: var(--mode-bike);
+}
+
+.strip[data-mode="walk"] {
+  --halt-color: var(--accent);
+}
+
+/* Einstieg und Ausstieg: groß über der Achse */
+.strip-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 -8px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.strip-ends > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.strip-ends b {
+  font-weight: 600;
+}
+
+.strip-ends time,
+.strip-name time {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-axis {
+  position: relative;
+  height: 14px;
+  /* Platz für die Namen darunter: gerade oder schräg */
+  margin-bottom: 40px;
+}
+
+/* Die Linie: gefahrener Teil kräftig, der Rest blasser (zeigt die Richtung) */
+.strip-line {
+  position: absolute;
+  inset: 5px 0 auto;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--halt-color) var(--done),
+    color-mix(in srgb, var(--halt-color) 30%, transparent) var(--done)
+  );
+  transition: --done var(--sim-move) ease-in-out;
+}
+
+.strip ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip li {
+  position: absolute;
+  top: 0;
+  width: 0;
+}
+
+.strip-dot {
+  position: absolute;
+  top: 2px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 2px solid var(--halt-color);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.strip li[data-end] .strip-dot {
+  top: 0;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border-width: 3px;
+}
+
+.strip li[aria-current] .strip-dot {
+  background: var(--halt-color);
+}
+
+/* Namen dazwischen: gerade und mittig, bei wenig Platz schräg */
+.strip-name {
+  position: absolute;
+  top: 20px;
+  left: 0;
+  max-width: calc(var(--strip-gap, 104px) - 8px);
+  overflow: hidden;
+  color: var(--sub);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.strip li[aria-current] .strip-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Simulation: Punkt in der Farbe der Linie, gleitet von Halt zu Halt */
+.strip-sim {
+  position: absolute;
+  top: -1px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  box-sizing: border-box;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  background: var(--halt-color);
+  box-shadow: 0 0 0 1.5px var(--halt-color);
+  transition:
+    left var(--sim-move) ease-in-out,
+    top var(--sim-move) ease-in-out;
+}
+
+/* Wo der Zug wirklich ist ("jetzt", Akzent) */
+.strip-live {
+  position: absolute;
+  top: -2px;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  box-sizing: border-box;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Viele Halte: nur Punkte; der Name des Halts der Simulation wandert darunter mit */
+.strip[data-dots] .strip-axis {
+  margin-bottom: 26px;
+}
+
+.strip-mark {
+  position: absolute;
+  top: 20px;
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition: left var(--sim-move) ease-in-out;
+}
+
+.strip-mark[data-anchor="start"] {
+  transform: translateX(-8px);
+}
+
+.strip-mark[data-anchor="end"] {
+  transform: translateX(calc(-100% + 8px));
+}
+
+/* Darunter: nächster Halt links, Knopf für alle Halte rechts */
+.strip-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 -8px;
+  font-size: 13px;
+}
+
+.strip-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--fill);
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.strip-more svg {
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+
+.strip-more[aria-expanded="true"] svg {
+  transform: rotate(-90deg);
+}
+
+/* Alle Halte aufgeklappt: Linie links, Name, Uhrzeit rechts */
+.halt-list {
+  margin: var(--space-2) -8px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.strip .halt-list li {
+  position: relative;
+  top: auto;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: auto;
+  padding: 6px 0;
+  color: var(--sub);
+}
+
+.halt-list li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 4px;
+  background: color-mix(in srgb, var(--halt-color) 30%, transparent);
+}
+
+.halt-list li:first-child::before {
+  top: 50%;
+}
+
+.halt-list li:last-child::before {
+  bottom: 50%;
+}
+
+.halt-list .strip-dot {
+  position: relative;
+  top: auto;
+  left: 2px;
+}
+
+.halt-list li[data-end] .strip-dot {
+  left: 0;
+}
+
+.halt-list li[data-end],
+.halt-list li[aria-current],
+.halt-list li[data-next] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.halt-list time {
+  color: var(--sub);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip-line,
+  .strip-sim,
+  .strip-mark {
+    transition: none;
+  }
+}
+
+.steps > li[aria-current] > time {
+  color: var(--accent);
+}
+
+.journey-map-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.journey-map-box .journey-map {
+  flex: 1;
+}
+
+/* Deutlich markiert: das ist eine Simulation, keine Live-Position */
+.sim-badge {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  max-width: calc(100% - 60px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.journey-map {
+  position: relative;
+  min-height: 240px;
+  height: 100%;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--fill);
+}
+
+@media (max-width: 720px) {
+  .journey-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .journey-map {
+    min-height: 180px;
+    height: 180px;
+  }
+
+  .journey-map-box {
+    order: -1;
+  }
+}
