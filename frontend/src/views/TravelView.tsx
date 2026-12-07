@@ -1,6 +1,7 @@
 import { type ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { Connection, Journey, JourneyLeg, JourneyMode, JourneyPlace, JourneyRoute, JourneysResponse, TrainsResponse } from "../api";
 import { loadJourneyPlaces, loadJourneys, loadTrainHalts, loadTrains } from "../api";
+import { placeIcon } from "../components/PlaceIcon";
 import { Search } from "../components/Search";
 import { HaltStrip, liveIndex } from "../components/HaltStrip";
 import { MODE_LABEL, MapPane, Timeline, Trip, journeyTitle, useSimRunning } from "../components/Trip";
@@ -257,6 +258,7 @@ function PlaceField({ label, placeholder, icon, value, saved, onSaved, onSelect 
       keyOf={(place) => place.id}
       nameOf={(place) => place.name}
       detailOf={detail}
+      iconOf={placeIcon}
       onSelect={onSelect}
       // Beim Antippen: Zuhause und die letzten Orte
       suggested={suggestions(saved)}

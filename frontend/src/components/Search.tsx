@@ -14,6 +14,8 @@ type Props<T> = {
   keyOf: (item: T) => string;
   nameOf: (item: T) => string;
   detailOf?: (item: T) => string;
+  /** Symbol vor jedem Treffer */
+  iconOf?: (item: T) => ReactNode;
   onSelect: (item: T) => void;
   /** Vorschläge, solange noch nichts getippt ist, mit eigenem Text und einem Knopf daneben */
   suggested?: T[];
@@ -29,7 +31,7 @@ type Props<T> = {
 };
 
 /** Suchfeld mit Vorschlägen; fragt erst nach einer kurzen Tipppause. */
-export function Search<T>({ label, prefix, placeholder, value = "", find, keyOf, nameOf, detailOf, onSelect, minLength = 2, delay = 300, boxed = false, icon, suggested = [], suggestedDetail, suggestedAction }: Props<T>) {
+export function Search<T>({ label, prefix, placeholder, value = "", find, keyOf, nameOf, detailOf, iconOf, onSelect, minLength = 2, delay = 300, boxed = false, icon, suggested = [], suggestedDetail, suggestedAction }: Props<T>) {
   const [focused, setFocused] = useState(false);
   const [query, setQuery] = useState(value);
   const [typing, setTyping] = useState(false);
@@ -103,6 +105,7 @@ export function Search<T>({ label, prefix, placeholder, value = "", find, keyOf,
                     input.current?.blur();
                   }}
                 >
+                  {iconOf?.(item)}
                   <span>{nameOf(item)}</span>
                   {suggestedDetail && <span className="sub">{suggestedDetail(item)}</span>}
                 </button>
@@ -134,6 +137,7 @@ export function Search<T>({ label, prefix, placeholder, value = "", find, keyOf,
                       input.current?.blur();
                     }}
                   >
+                    {iconOf?.(item)}
                     <span>{nameOf(item)}</span>
                     {detailOf && <span className="sub">{detailOf(item)}</span>}
                   </button>

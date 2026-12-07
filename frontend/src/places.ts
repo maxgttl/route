@@ -1,24 +1,11 @@
 // "Zuhause", Favoriten und zuletzt gesuchte Orte bleiben nur in diesem Browser (ADR 0001).
 import type { JourneyPlace } from "./api";
 
-export const FAVORITE_ICONS = ["home", "uni", "work", "sport", "cart", "cafe", "music", "heart", "star"] as const;
+export const FAVORITE_ICONS = ["home", "uni", "work", "train", "sport", "cart", "cafe", "music", "heart", "star"] as const;
 export type FavoriteIcon = (typeof FAVORITE_ICONS)[number];
-/** Die Palette des E.V.-Kalenders; die Werte stehen als `--fav-*` in tokens.css. */
-export const FAVORITE_COLORS = [
-  "blue", "orange", "green", "red", "yellow", "mint", "teal", "indigo", "purple", "pink", "brown", "gray",
-] as const;
-export type FavoriteColor = (typeof FAVORITE_COLORS)[number];
-export type Style = { icon: FavoriteIcon; color: FavoriteColor };
-export type Favorite = Style & { label: string; place: JourneyPlace };
+export type Favorite = { icon: FavoriteIcon; label: string; place: JourneyPlace };
 
-export const HOME_STYLE: Style = { icon: "home", color: "blue" };
-/** Vorschlag, solange niemand selbst eine Farbe gewählt hat. */
-export const DEFAULT_COLOR: Record<FavoriteIcon, FavoriteColor> = {
-  home: "blue", uni: "orange", sport: "green", work: "indigo", cart: "teal", cafe: "brown", music: "purple",
-  heart: "red", star: "yellow",
-};
-
-export type Saved = { home: JourneyPlace | null; recent: JourneyPlace[]; favorites: Favorite[]; homeStyle?: Style };
+export type Saved = { home: JourneyPlace | null; recent: JourneyPlace[]; favorites: Favorite[] };
 
 const KEY = "route.places";
 export const MAX_RECENT = 5;
@@ -35,17 +22,10 @@ const isPlace = (value: unknown): value is JourneyPlace => {
   );
 };
 
-const isStyle = (value: unknown): value is Style => {
-  const style = value as Style | null;
-  return !!style && FAVORITE_ICONS.includes(style.icon) && FAVORITE_COLORS.includes(style.color);
-};
-
-/** Ältere Einträge haben noch keine Farbe: dann die zum Icon. */
-function toFavorite(value: unknown): Favorite | null {
+const isFavorite = (value: unknown): value is Favorite => {
   const favorite = value as Favorite | null;
-  if (typeof favorite?.label !== "string" || !FAVORITE_ICONS.includes(favorite.icon) || !isPlace(favorite.place)) return null;
-  return FAVORITE_COLORS.includes(favorite.color) ? favorite : { ...favorite, color: DEFAULT_COLOR[favorite.icon] };
-}
+  return typeof favorite?.label === "string" && FAVORITE_ICONS.includes(favorite.icon) && isPlace(favorite.place);
+};
 
 /** Der Standort gilt nur für den Moment: Er wird nie gespeichert. */
 export const isHere = (place: JourneyPlace) => place.id.startsWith("here:");
@@ -57,10 +37,7 @@ export function loadSaved(store?: Store): Saved {
     return {
       home: isPlace(data?.home) ? data.home : null,
       recent: Array.isArray(data?.recent) ? data.recent.filter(isPlace).slice(0, MAX_RECENT) : [],
-      favorites: Array.isArray(data?.favorites)
-        ? (data.favorites as unknown[]).flatMap((entry) => toFavorite(entry) ?? []).slice(0, MAX_FAVORITES)
-        : [],
-      ...(isStyle(data?.homeStyle) ? { homeStyle: data.homeStyle } : {}),
+      favorites: Array.isArray(data?.favorites) ? data.favorites.filter(isFavorite).slice(0, MAX_FAVORITES) : [],
     };
   } catch {
     return EMPTY;

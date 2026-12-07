@@ -34,8 +34,8 @@ describe("gespeicherte Orte", () => {
 
   it("fügt Favoriten hinzu, ersetzt und entfernt sie", () => {
     const store = memory();
-    let saved = addFavorite(loadSaved(store), { label: "Uni", icon: "uni", color: "orange", place: place("u") });
-    saved = addFavorite(saved, { label: "Campus", icon: "star", color: "pink", place: place("u") });
+    let saved = addFavorite(loadSaved(store), { label: "Uni", icon: "uni", place: place("u") });
+    saved = addFavorite(saved, { label: "Campus", icon: "star", place: place("u") });
     storeSaved(saved, store);
     expect(loadSaved(store).favorites.map((f) => f.label)).toEqual(["Campus"]);
     expect(removeFavorite(saved, "u").favorites).toEqual([]);
@@ -45,20 +45,12 @@ describe("gespeicherte Orte", () => {
     let saved = remember(loadSaved(memory()), place("here:50,10"));
     expect(saved.recent).toEqual([]);
     for (const id of ["a", "u", "h"]) saved = remember(saved, place(id));
-    saved = addFavorite({ ...saved, home: place("h") }, { label: "Uni", icon: "uni", color: "orange", place: place("u") });
+    saved = addFavorite({ ...saved, home: place("h") }, { label: "Uni", icon: "uni", place: place("u") });
     expect(recentOnly(saved).map((p) => p.id)).toEqual(["a"]);
   });
 
-  it("behält Farbe und Stil und ergänzt sie bei alten Einträgen", () => {
-    const old = { label: "Uni", icon: "uni", place: place("u") };
-    const store = memory(JSON.stringify({ home: place("h"), favorites: [old], homeStyle: { icon: "heart", color: "mint" } }));
-    expect(loadSaved(store).favorites[0].color).toBe("orange");
-    expect(loadSaved(store).homeStyle).toEqual({ icon: "heart", color: "mint" });
-    expect(loadSaved(memory('{"homeStyle":{"icon":"heart","color":"neon"}}')).homeStyle).toBeUndefined();
-  });
-
   it("lässt einen geänderten Favoriten an seiner Stelle", () => {
-    const favorite = (id: string, label = id) => ({ label, icon: "star" as const, color: "red" as const, place: place(id) });
+    const favorite = (id: string, label = id) => ({ label, icon: "star" as const, place: place(id) });
     let saved = addFavorite(addFavorite(loadSaved(memory()), favorite("a")), favorite("b"));
     saved = addFavorite(saved, favorite("a", "neu"));
     expect(saved.favorites.map((f) => f.label)).toEqual(["neu", "b"]);
