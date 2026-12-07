@@ -103,3 +103,6 @@ export const StarIcon = icon(<path d="m12 4 2.4 5 5.4.7-4 3.8 1 5.5-4.8-2.7-4.8 
 export const ClockIcon = icon(<path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 2" />);
 export const PlusIcon = icon(<path d="M12 6v12M6 12h12" />);
 export const LocateIcon = icon(<path d="M20 4 4 11l7 2 2 7z" />);
+export const CartIcon = icon(<path d="M3.5 5h2l2 10h10l2-7H6.5M9 19.5h.01M17 19.5h.01" />);
+export const CafeIcon = icon(<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 4v2M12 4v2" />);
+export const MusicIcon = icon(<path d="M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z" />);

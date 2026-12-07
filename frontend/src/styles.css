@@ -1429,6 +1429,7 @@ code {
   list-style: none;
 }
 .places li {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -1469,16 +1470,30 @@ code {
   background: var(--fill);
   color: var(--sub);
 }
-.tile[data-icon]:not([data-icon="add"]) {
+.tile[data-color] {
   color: var(--on-fav);
 }
-.tile[data-icon="home"] { background: var(--fav-home); }
-.tile[data-icon="uni"] { background: var(--fav-uni); }
-.tile[data-icon="sport"] { background: var(--fav-sport); }
-.tile[data-icon="work"] { background: var(--fav-work); }
-.tile[data-icon="work"]:not([data-icon="add"]) { color: var(--on-fav-work); }
-.tile[data-icon="heart"] { background: var(--fav-heart); }
-.tile[data-icon="star"] { background: var(--fav-star); }
+.tile[data-color="indigo"] {
+  color: var(--on-fav-indigo);
+}
+[data-color="blue"] { background: var(--fav-blue); }
+[data-color="orange"] { background: var(--fav-orange); }
+[data-color="green"] { background: var(--fav-green); }
+[data-color="red"] { background: var(--fav-red); }
+[data-color="yellow"] { background: var(--fav-yellow); }
+[data-color="mint"] { background: var(--fav-mint); }
+[data-color="teal"] { background: var(--fav-teal); }
+[data-color="indigo"] { background: var(--fav-indigo); }
+[data-color="purple"] { background: var(--fav-purple); }
+[data-color="pink"] { background: var(--fav-pink); }
+[data-color="brown"] { background: var(--fav-brown); }
+[data-color="gray"] { background: var(--fav-gray); }
+.swatch {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
 .tile[data-icon="add"] {
   border: 1px dashed var(--sub);
   background: none;
@@ -1511,6 +1526,10 @@ code {
   justify-content: flex-start;
 }
 .icon-choice button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
   padding: 3px;
   border: 2px solid transparent;
   border-radius: 14px;
@@ -1523,4 +1542,7 @@ code {
   .start-map {
     height: 230px;
   }
+}
+.places li > .add-form {
+  width: 100%;
 }

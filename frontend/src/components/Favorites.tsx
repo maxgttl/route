@@ -2,19 +2,34 @@
 import { useState } from "react";
 import type { JourneyPlace } from "../api";
 import { loadJourneyPlaces } from "../api";
-import { FAVORITE_ICONS, type FavoriteIcon, type Saved, addFavorite, recentOnly, removeFavorite } from "../places";
+import {
+  DEFAULT_COLOR, FAVORITE_COLORS, FAVORITE_ICONS, type Favorite, type FavoriteColor, type FavoriteIcon, HOME_STYLE,
+  type Saved, type Style, addFavorite, recentOnly, removeFavorite,
+} from "../places";
 import { Search } from "./Search";
-import { ChevronIcon, ClockIcon, HeartIcon, HomeIcon, PlusIcon, SportIcon, StarIcon, UniIcon, WorkIcon } from "./icons";
+import {
+  CafeIcon, CartIcon, ChevronIcon, ClockIcon, HeartIcon, HomeIcon, MusicIcon, PlusIcon, SportIcon, StarIcon, UniIcon, WorkIcon,
+} from "./icons";
 
-const ICONS = { home: HomeIcon, uni: UniIcon, sport: SportIcon, work: WorkIcon, heart: HeartIcon, star: StarIcon };
-const ICON_LABEL: Record<FavoriteIcon, string> = { uni: "Uni", sport: "Sport", work: "Arbeit", heart: "Herz", star: "Stern" };
+const ICONS = {
+  home: HomeIcon, uni: UniIcon, work: WorkIcon, sport: SportIcon, cart: CartIcon, cafe: CafeIcon, music: MusicIcon,
+  heart: HeartIcon, star: StarIcon,
+};
+const ICON_LABEL: Record<FavoriteIcon, string> = {
+  home: "Haus", uni: "Uni", work: "Arbeit", sport: "Sport", cart: "Einkaufen", cafe: "Café", music: "Musik",
+  heart: "Herz", star: "Stern",
+};
+const COLOR_LABEL: Record<FavoriteColor, string> = {
+  blue: "Blau", orange: "Orange", green: "Grün", red: "Rot", yellow: "Gelb", mint: "Mint", teal: "Türkis",
+  indigo: "Indigo", purple: "Violett", pink: "Pink", brown: "Braun", gray: "Grau",
+};
 
 const where = (place: JourneyPlace) => [place.name, place.area].filter(Boolean).join(" · ");
 
-function Tile({ icon }: { icon: keyof typeof ICONS }) {
+function Tile({ icon, color }: Style) {
   const Icon = ICONS[icon];
   return (
-    <span className="tile" data-icon={icon}>
+    <span className="tile" data-color={color}>
       <Icon size={18} />
     </span>
   );
@@ -30,14 +45,22 @@ type Props = {
 export function Favorites({ saved, onSaved, onGo }: Props) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<"home" | "favorite" | null>(null);
+  // Ort des Eintrags, dessen Name, Symbol und Farbe gerade geändert werden ("home" = Zuhause)
+  const [changing, setChanging] = useState<string | null>(null);
   const rows = [
-    ...(saved.home ? [{ icon: "home" as const, label: "Zuhause", place: saved.home, remove: () => onSaved({ ...saved, home: null }) }] : []),
-    ...saved.favorites.map((f) => ({ ...f, remove: () => onSaved(removeFavorite(saved, f.place.id)) })),
+    ...(saved.home
+      ? [{ key: "home", ...(saved.homeStyle ?? HOME_STYLE), label: "Zuhause", place: saved.home, remove: () => onSaved({ ...saved, home: null }) }]
+      : []),
+    ...saved.favorites.map((f) => ({ ...f, key: f.place.id, remove: () => onSaved(removeFavorite(saved, f.place.id)) })),
   ];
   const recent = recentOnly(saved);
+  const close = () => {
+    setAdding(null);
+    setChanging(null);
+  };
   const done = (next: Saved) => {
     onSaved(next);
-    setAdding(null);
+    close();
   };
 
   return (
@@ -49,7 +72,7 @@ export function Favorites({ saved, onSaved, onGo }: Props) {
             className="link"
             onClick={() => {
               setEditing(!editing);
-              setAdding(null);
+              close();
             }}
           >
             {editing ? "Fertig" : "Bearbeiten"}
@@ -58,9 +81,13 @@ export function Favorites({ saved, onSaved, onGo }: Props) {
       </div>
       <ul className="places">
         {rows.map((row) => (
-          <li key={`${row.icon}|${row.place.id}`}>
-            <button className="place-row" disabled={editing} onClick={() => onGo(row.place)}>
-              <Tile icon={row.icon} />
+          <li key={row.key}>
+            <button
+              className="place-row"
+              aria-label={editing ? `${row.label} ändern` : undefined}
+              onClick={() => (editing ? setChanging(row.key) : onGo(row.place))}
+            >
+              <Tile icon={row.icon} color={row.color} />
               <span className="what">
                 <span>{row.label}</span>
                 <span className="sub">{where(row.place)}</span>
@@ -71,6 +98,21 @@ export function Favorites({ saved, onSaved, onGo }: Props) {
               <button className="link" onClick={row.remove} aria-label={`${row.label} entfernen`}>
                 Entfernen
               </button>
+            )}
+            {editing && changing === row.key && (
+              <FavoriteForm
+                initial={row}
+                named={row.key !== "home"}
+                near={saved.home}
+                onCancel={close}
+                onSave={({ label, icon, color }) =>
+                  done(
+                    row.key === "home"
+                      ? { ...saved, homeStyle: { icon, color } }
+                      : addFavorite(saved, { label, icon, color, place: row.place }),
+                  )
+                }
+              />
             )}
           </li>
         ))}
@@ -85,15 +127,18 @@ export function Favorites({ saved, onSaved, onGo }: Props) {
           </li>
         )}
       </ul>
-      {adding && (
-        <AddForm
-          key={adding}
-          home={adding === "home"}
-          near={saved.home}
-          onCancel={() => setAdding(null)}
-          onHome={(place) => done({ ...saved, home: place })}
-          onFavorite={(favorite) => done(addFavorite(saved, favorite))}
-        />
+      {adding === "home" && (
+        <div className="add-form">
+          <PlaceSearch home near={saved.home} onSelect={(place) => done({ ...saved, home: place })} />
+          <div className="add-actions">
+            <button className="link" onClick={close}>
+              Abbrechen
+            </button>
+          </div>
+        </div>
+      )}
+      {adding === "favorite" && (
+        <FavoriteForm named near={saved.home} onCancel={close} onSave={(favorite) => done(addFavorite(saved, favorite))} />
       )}
 
       {recent.length > 0 && (
@@ -137,68 +182,87 @@ function AddRow({ label, detail, onClick }: { label: string; detail?: string; on
   );
 }
 
-type AddProps = {
-  home: boolean;
+function PlaceSearch({ home, near, value, onSelect }: {
+  home?: boolean;
+  near: JourneyPlace | null;
+  value?: string;
+  onSelect: (place: JourneyPlace) => void;
+}) {
+  return (
+    <Search
+      label={home ? "Zuhause: Ort suchen" : "Favorit: Ort suchen"}
+      placeholder={home ? "Adresse von Zuhause" : "Ort oder Adresse"}
+      value={value}
+      find={(query, signal) => loadJourneyPlaces(query, near, signal).then(({ places, error }) => ({ items: places, error }))}
+      keyOf={(found) => found.id}
+      nameOf={(found) => found.name}
+      detailOf={(found) => found.area}
+      onSelect={onSelect}
+      minLength={3}
+      delay={450}
+      boxed
+    />
+  );
+}
+
+type FormProps = {
+  /** Beim Ändern: der bisherige Eintrag (der Ort bleibt) */
+  initial?: Favorite;
+  /** Zuhause heißt immer "Zuhause". */
+  named: boolean;
   near: JourneyPlace | null;
   onCancel: () => void;
-  onHome: (place: JourneyPlace) => void;
-  onFavorite: (favorite: Saved["favorites"][number]) => void;
+  onSave: (favorite: Favorite) => void;
 };
 
-/** Erst der Ort; bei Favoriten danach Name und Symbol. */
-function AddForm({ home, near, onCancel, onHome, onFavorite }: AddProps) {
-  const [place, setPlace] = useState<JourneyPlace | null>(null);
-  const [label, setLabel] = useState("");
-  const [icon, setIcon] = useState<FavoriteIcon>("star");
+/** Neu: Ort, Name, Symbol und Farbe. Ändern: ohne den Ort. */
+function FavoriteForm({ initial, named, near, onCancel, onSave }: FormProps) {
+  const [place, setPlace] = useState<JourneyPlace | null>(initial?.place ?? null);
+  const [label, setLabel] = useState(initial?.label ?? "");
+  const [icon, setIcon] = useState<FavoriteIcon>(initial?.icon ?? "star");
+  // Ohne eigene Wahl folgt die Farbe dem Symbol.
+  const [picked, setPicked] = useState<FavoriteColor | null>(initial?.color ?? null);
+  const color = picked ?? DEFAULT_COLOR[icon];
   return (
     <form
       className="add-form"
       onSubmit={(event) => {
         event.preventDefault();
-        if (place) onFavorite({ label: label.trim() || place.name, icon, place });
+        if (place) onSave({ label: label.trim() || place.name, icon, color, place });
       }}
     >
-      <Search
-        label={home ? "Zuhause: Ort suchen" : "Favorit: Ort suchen"}
-        placeholder={home ? "Adresse von Zuhause" : "Ort oder Adresse"}
-        value={place?.name}
-        find={(query, signal) => loadJourneyPlaces(query, near, signal).then(({ places, error }) => ({ items: places, error }))}
-        keyOf={(found) => found.id}
-        nameOf={(found) => found.name}
-        detailOf={(found) => found.area}
-        onSelect={(found) => (home ? onHome(found) : setPlace(found))}
-        minLength={3}
-        delay={450}
-        boxed
-      />
-      {!home && (
-        <>
-          <input
-            className="text-field"
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-            placeholder="Name, z. B. Training"
-            aria-label="Name des Favoriten"
-            maxLength={30}
-          />
-          <div className="icon-choice" role="group" aria-label="Symbol">
-            {FAVORITE_ICONS.map((name) => (
-              <button type="button" key={name} aria-pressed={name === icon} aria-label={ICON_LABEL[name]} onClick={() => setIcon(name)}>
-                <Tile icon={name} />
-              </button>
-            ))}
-          </div>
-        </>
+      {!initial && <PlaceSearch near={near} value={place?.name} onSelect={setPlace} />}
+      {named && (
+        <input
+          className="text-field"
+          value={label}
+          onChange={(event) => setLabel(event.target.value)}
+          placeholder="Name, z. B. Training"
+          aria-label="Name des Favoriten"
+          maxLength={30}
+        />
       )}
+      <div className="icon-choice" role="group" aria-label="Symbol">
+        {FAVORITE_ICONS.map((name) => (
+          <button type="button" key={name} aria-pressed={name === icon} aria-label={ICON_LABEL[name]} onClick={() => setIcon(name)}>
+            <Tile icon={name} color={color} />
+          </button>
+        ))}
+      </div>
+      <div className="icon-choice" role="group" aria-label="Farbe">
+        {FAVORITE_COLORS.map((name) => (
+          <button type="button" key={name} aria-pressed={name === color} aria-label={COLOR_LABEL[name]} onClick={() => setPicked(name)}>
+            <span className="swatch" data-color={name} />
+          </button>
+        ))}
+      </div>
       <div className="add-actions">
         <button type="button" className="link" onClick={onCancel}>
           Abbrechen
         </button>
-        {!home && (
-          <button type="submit" className="pill-button" disabled={!place}>
-            Sichern
-          </button>
-        )}
+        <button type="submit" className="pill-button" disabled={!place}>
+          Sichern
+        </button>
       </div>
     </form>
   );

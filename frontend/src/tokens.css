@@ -24,14 +24,20 @@
 
   /* Kacheln der Favoriten: volle Farbe aus dem E.V.-Kalender, in hell und dunkel gleich.
      Das Icon darauf in der Farbe mit mehr Kontrast. */
-  --fav-home: #0a84ff;
-  --fav-uni: #ff9f0a;
-  --fav-sport: #30d158;
-  --fav-work: #5e5ce6;
-  --fav-heart: #ff453a;
-  --fav-star: #ffd60a;
+  --fav-blue: #0a84ff;
+  --fav-orange: #ff9f0a;
+  --fav-green: #30d158;
+  --fav-red: #ff453a;
+  --fav-yellow: #ffd60a;
+  --fav-mint: #63e6e2;
+  --fav-teal: #40c8e0;
+  --fav-indigo: #5e5ce6;
+  --fav-purple: #bf5af2;
+  --fav-pink: #ff375f;
+  --fav-brown: #ac8e68;
+  --fav-gray: #98989d;
   --on-fav: #1c1c1e;
-  --on-fav-work: #ffffff;
+  --on-fav-indigo: #ffffff;
 
   --radius: 10px;
   --space-1: 4px;
