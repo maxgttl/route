@@ -1621,3 +1621,20 @@ code {
 .search-open .topbar {
   display: none;
 }
+
+/* Tauschen: voll in Textfarbe, Pfeile in Grundfarbe, damit er zwischen den Feldern auffällt */
+.round.swap {
+  width: 40px;
+  height: 40px;
+  background: var(--text);
+  color: var(--bg);
+}
+.round.swap .ui-icon {
+  stroke-width: 2;
+}
+@media (max-width: 720px) {
+  .round.swap {
+    width: 44px;
+    height: 44px;
+  }
+}

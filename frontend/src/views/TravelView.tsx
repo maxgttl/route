@@ -109,8 +109,8 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
   );
 
   // In den Feldern: die gewählten Orte (nach dem Laden so, wie die API sie kennt)
-  // Ist Von leer, gilt der Standort.
-  const from = info?.origin ?? draft.from ?? (route ? null : here);
+  // Ist Von leer, gilt der Standort (außer er steht schon bei Bis).
+  const from = info?.origin ?? draft.from ?? (route || (draft.to && isHere(draft.to)) ? null : here);
   const to = info?.destination ?? draft.to;
 
   const choose = (side: "from" | "to", place: JourneyPlace) => {
@@ -133,11 +133,11 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
     setRoute(null);
   };
   const point = (place: JourneyPlace | null): [number, number] | null => (place ? [place.longitude, place.latitude] : null);
+  // Tauschen geht auch, wenn erst ein Feld gewählt ist.
   const swap = () => {
-    if (from && to) {
-      setDraft({ from: to, to: from });
-      setRoute({ from: to, to: from });
-    }
+    const next: Draft = { from: to, to: from };
+    setDraft(next);
+    setRoute(next.from && next.to && next.from.id !== next.to.id ? { from: next.from, to: next.to } : null);
   };
 
   return (
@@ -165,8 +165,8 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
       {/* Nur Von und Bis, dazwischen der Knopf zum Tauschen */}
       <div className="route-bar">
         <PlaceField label="Von" here={here} icon={<StartIcon size={18} tone="start" />} value={from} saved={saved} onSaved={setSaved} onSelect={(place) => choose("from", place)} />
-        <button className="round" onClick={swap} disabled={!route} aria-label="Von und Bis tauschen" title="Von und Bis tauschen">
-          <SwapIcon size={17} />
+        <button className="round swap" onClick={swap} disabled={!from && !to} aria-label="Von und Bis tauschen" title="Von und Bis tauschen">
+          <SwapIcon size={18} />
         </button>
         <PlaceField label="Bis" here={here} placeholder={route ? undefined : "Wohin?"} icon={<PinIcon size={18} tone="end" />} value={to} saved={saved} onSaved={setSaved} onSelect={(place) => choose("to", place)} />
       </div>

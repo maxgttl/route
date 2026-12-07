@@ -78,7 +78,8 @@ Alles rund ums Fahren auf einer Seite ("Tür zu Tür").
 Leitfrage: Was brauche ich in diesem Moment? Jede Ansicht zeigt nur das.
 
 - "Route" hat keinen sichtbaren Titel (nur für Screenreader): Die zwei Felder "Von" und "Bis" sind der
-  Kopf der Seite (auf der Startseite im Blatt unter der Karte), wie in Apple Karten, dazwischen der Knopf zum Tauschen. Auf dem Mac nebeneinander
+  Kopf der Seite (auf der Startseite im Blatt unter der Karte), wie in Apple Karten, dazwischen der Knopf zum Tauschen: ein voller Kreis in Textfarbe mit Pfeilen in Grundfarbe, nutzbar,
+  sobald eines der Felder gewählt ist. Auf dem Mac nebeneinander
   (Symbol ⇄), auf dem iPhone untereinander (Symbol ⇅): Die Pfeile zeigen immer auf die Felder. Kein
   Beispieltext (nur "Wohin?" auf der Startseite). Nichts wird geladen, bis beide gewählt sind.
 - Die Felder sind Boxen mit Rand (`--field-border`: hell schwarz, dunkel weiß) auf `--field`, 44 px hoch;
