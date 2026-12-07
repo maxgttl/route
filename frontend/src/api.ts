@@ -1,11 +1,20 @@
 // Beschreibt das JSON der API (siehe src/route/api.py).
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 async function failure(response: Response): Promise<Error> {
   const body = await response.json().catch(() => null);
-  if (typeof body?.detail === "string") return new Error(body.detail);
-  // Bei ungültigen Eingaben liefert FastAPI eine Liste; der Text darin ist nicht für Menschen gedacht.
-  return new Error(
-    response.status === 422 ? "Die Eingabe ist ungültig." : `Fehler ${response.status}`,
-  );
+  const message =
+    typeof body?.detail === "string"
+      ? body.detail
+      : // Bei ungültigen Eingaben liefert FastAPI eine Liste; der Text darin ist nicht für Menschen gedacht.
+        response.status === 422
+        ? "Die Eingabe ist ungültig."
+        : `Fehler ${response.status}`;
+  return new ApiError(message, response.status);
 }
 
 async function get<T>(path: string, signal: AbortSignal): Promise<T> {
@@ -13,6 +22,20 @@ async function get<T>(path: string, signal: AbortSignal): Promise<T> {
   if (!response.ok) throw await failure(response);
   return response.json();
 }
+
+/** Suchtexte und Orte gehen im Anfragetext mit, nie in der Adresse (ADR 0003). */
+async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) throw await failure(response);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+export const login = (code: string) => post<void>("/api/login", { code });
 
 export const loadStatus = (signal: AbortSignal) =>
   get<{ demo: boolean }>("/api/status", signal);
@@ -62,8 +85,15 @@ export type Connection = {
 /** Reiter unter Von und Bis: alles zusammen, Zug (DB-Tafel), Straßenbahn, zu Fuß, Rad. */
 export type JourneyMode = "all" | "train" | "tram" | "walk" | "bike";
 
-/** Ein Ort für Von und Nach; Koordinaten kennt nur die API, die Oberfläche schickt die ID. */
-export type JourneyPlace = { id: string; name: string; kind: "station" | "stop" | "address" | "place" | "home"; area: string };
+/** Ein Ort für Von und Nach. Der Server merkt sich nichts: Die Oberfläche schickt ihn vollständig mit. */
+export type JourneyPlace = {
+  id: string;
+  name: string;
+  kind: "station" | "stop" | "address" | "place" | "home";
+  area: string;
+  latitude: number;
+  longitude: number;
+};
 
 /** `time`: Abfahrt dort (am Ausstieg Ankunft), Ortszeit; null = unbekannt */
 export type Halt = { name: string; position: LonLat; time: string | null };
@@ -99,31 +129,31 @@ export type JourneysResponse = {
   error: string | null;
 };
 
-/** Von und Nach: zwei Orte aus der Suche, als ID. */
-export type JourneyRoute = { from: string; to: string };
+/** Von und Nach: zwei Orte aus der Suche. */
+export type JourneyRoute = { from: JourneyPlace; to: JourneyPlace };
 
-const routeParams = (route: JourneyRoute) => new URLSearchParams({ from: route.from, to: route.to });
+const body = (route: JourneyRoute) => ({ origin: route.from, destination: route.to });
 
 /** Ohne `mode` nur Orte und passende Reiter (ohne Anfrage an Transitous). */
-export function loadJourneys(signal: AbortSignal, route: JourneyRoute, mode?: Exclude<JourneyMode, "train">, shift = 0) {
-  const params = routeParams(route);
-  if (mode) params.set("mode", mode);
-  if (shift) params.set("shift", String(shift));
-  return get<JourneysResponse>(`/api/journeys?${params}`, signal);
-}
+export const loadJourneys = (signal: AbortSignal, route: JourneyRoute, mode?: Exclude<JourneyMode, "train">, shift = 0) =>
+  post<JourneysResponse>("/api/journeys", { ...body(route), mode, shift }, signal);
 
 /** Ein Zug der DB-Tafel mit Halten, Zeiten und Strecke von Transitous (eine Verbindung oder `error`). */
-export function loadTrainHalts(signal: AbortSignal, route: JourneyRoute, connection: Connection) {
-  const params = routeParams(route);
-  params.set("mode", "train");
-  params.set("line", connection.line);
-  params.set("at", connection.departure);
-  if (connection.departure_actual) params.set("actual", connection.departure_actual);
-  return get<JourneysResponse>(`/api/journeys?${params}`, signal);
-}
+export const loadTrainHalts = (signal: AbortSignal, route: JourneyRoute, connection: Connection) =>
+  post<JourneysResponse>(
+    "/api/journeys",
+    {
+      ...body(route),
+      mode: "train",
+      line: connection.line,
+      at: connection.departure,
+      actual: connection.departure_actual,
+    },
+    signal,
+  );
 
-export const loadJourneyPlaces = (query: string, signal: AbortSignal) =>
-  get<{ places: JourneyPlace[]; error: string | null }>(`/api/journey/places?${new URLSearchParams({ q: query })}`, signal);
+export const loadJourneyPlaces = (query: string, near: JourneyPlace | null, signal: AbortSignal) =>
+  post<{ places: JourneyPlace[]; error: string | null }>("/api/journey/places", { q: query, near }, signal);
 
 export type TrainsResponse = {
   origin: Station | null;

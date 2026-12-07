@@ -334,6 +334,41 @@ code {
   }
 }
 
+/* Gespeicherte Orte: der Knopf rechts ("Als Zuhause", "Entfernen") */
+.suggestion {
+  display: flex;
+  align-items: center;
+}
+
+.results .suggestion > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.results .suggestion > .aside {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+/* Zugangscode */
+.gate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(320px, 100% - 32px);
+  margin: 18vh auto 0;
+  text-align: center;
+}
+
+.button.primary {
+  height: 44px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 /* ------------------------------------------------------------ Listen */
 .departures {
   list-style: none;

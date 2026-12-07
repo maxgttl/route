@@ -27,8 +27,8 @@ from route.net import request_json
 from route.transit import Point
 
 SERVER = "https://api.transitous.org"  # Stufe 2: hier die Adresse des eigenen MOTIS-Servers
-# Transitous verlangt Name, Version und einen Kontakt. Der Kontakt fehlt noch (ADR 0001, offen).
-USER_AGENT = "Route/0.1 (private, nicht kommerzielle App)"
+# Transitous verlangt Name, Version und einen Kontakt: die Adresse des öffentlichen Repositorys.
+USER_AGENT = "Route/0.1 (+https://github.com/maxgttl/route)"
 
 Request = Callable[[str, dict[str, str], dict | None], dict]
 
@@ -101,7 +101,7 @@ class TransitousJourneys:
         self._zone = zone
         self._today = today
         self._server = server.rstrip("/")
-        self._found: dict[str, tuple[float, list[Place]]] = {}
+        self._found: dict[tuple, tuple[float, list[Place]]] = {}
         self._direct: dict[tuple, tuple[float, dict[str, tuple[Leg, ...]]]] = {}
         self._transit: dict[tuple, _Batch] = {}
         self._failed: tuple[float, str] | None = None
@@ -110,7 +110,7 @@ class TransitousJourneys:
     # --- Schnittstelle -------------------------------------------------------------------
 
     def search(self, text: str, near: Location) -> list[Place]:
-        key = " ".join(text.casefold().split())
+        key = (" ".join(text.casefold().split()), round(near.latitude, 1), round(near.longitude, 1))
         hit = self._found.get(key)
         if hit and self._clock() - hit[0] < self.SEARCH_SECONDS:
             return hit[1]
@@ -133,7 +133,7 @@ class TransitousJourneys:
     # --- Zu Fuß und Rad ------------------------------------------------------------------
 
     def _direct_journey(self, origin: Place, destination: Place, mode: str, depart: datetime) -> Journey:
-        key = (origin.id, destination.id)
+        key = (self._where(origin), origin.name, self._where(destination), destination.name)
         hit = self._direct.get(key)
         if not hit or self._clock() - hit[0] >= self.DIRECT_SECONDS:
             data = self._plan(origin, destination, depart, {
@@ -158,7 +158,7 @@ class TransitousJourneys:
     # --- Straßenbahn und Alle ------------------------------------------------------------
 
     def _transit_journeys(self, origin: Place, destination: Place, mode: str, depart: datetime) -> list[Journey]:
-        key = (origin.id, destination.id, mode)
+        key = (self._where(origin), origin.name, self._where(destination), destination.name, mode)
         batch = self._transit.get(key)
         fresh = batch is not None and self._clock() - batch.fetched < self.CACHE_SECONDS
         # Ein Vorrat taugt, solange er ab höchstens `depart` gilt und noch genug Verbindungen danach hat.

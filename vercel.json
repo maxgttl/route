@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "cd frontend && npm ci && npm run build",
+  "regions": ["fra1"],
+  "functions": {
+    "app.py": {
+      "excludeFiles": "{tests/**,docs/**,frontend/node_modules/**,frontend/src/**}"
+    }
+  }
+}

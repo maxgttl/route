@@ -5,6 +5,7 @@ import { Search } from "../components/Search";
 import { HaltStrip, liveIndex } from "../components/HaltStrip";
 import { MODE_LABEL, MapPane, Timeline, Trip, journeyTitle, useSimRunning } from "../components/Trip";
 import { LinePill, Platform, TimeCell, TrainState, departed, statusOf, stillWaiting } from "../components/trains";
+import { type Saved, loadSaved, remember, storeSaved, suggestions } from "../places";
 import { useJourneySim } from "../simulation";
 import { Loading, Problem, Section } from "../components/ui";
 import { ChevronIcon, ChevronLeftIcon, MapIcon, PinIcon, StartIcon, SwapIcon } from "../components/icons";
@@ -29,13 +30,10 @@ const KIND_LABEL: Record<JourneyPlace["kind"], string> = {
   stop: "Haltestelle",
   address: "Adresse",
   place: "Ort",
-  home: "gespeichert",
+  home: "Zuhause",
 };
 
-const findPlaces = (query: string, signal: AbortSignal) =>
-  loadJourneyPlaces(query, signal).then(({ places, error }) => ({ items: places, error }));
-
-const routeKey = (route: JourneyRoute | null) => (route ? `${route.from}|${route.to}` : "");
+const routeKey = (route: JourneyRoute | null) => (route ? `${route.from.id}|${route.to.id}` : "");
 
 type Draft = { from: JourneyPlace | null; to: JourneyPlace | null };
 
@@ -49,6 +47,12 @@ export function TravelView({ reload, theme, active }: Props) {
   const [route, setRouteState] = useState<JourneyRoute | null>(null);
   // Von ohne Nach (oder umgekehrt): steht im Feld, gesucht wird noch nicht.
   const [draft, setDraft] = useState<Draft>({ from: null, to: null });
+  // "Zuhause" und die letzten Orte, nur in diesem Browser
+  const [saved, setSavedState] = useState(loadSaved);
+  const setSaved = (next: Saved) => {
+    setSavedState(next);
+    storeSaved(next);
+  };
   const [tab, setTabState] = useState<JourneyMode | null>(null);
   // Stunden nach (bei der Zugtafel auch vor) jetzt
   const [shift, setShift] = useState(0);
@@ -100,15 +104,16 @@ export function TravelView({ reload, theme, active }: Props) {
   const to = info?.destination ?? draft.to;
 
   const choose = (side: "from" | "to", place: JourneyPlace) => {
-    const next = { from: from?.id ? from : null, to: to?.id ? to : null, [side]: place };
+    const next: Draft = { from, to, [side]: place };
+    setSaved(remember(saved, place));
     setDraft(next);
-    if (next.from && next.to && next.from.id !== next.to.id) setRoute({ from: next.from.id, to: next.to.id });
+    if (next.from && next.to && next.from.id !== next.to.id) setRoute({ from: next.from, to: next.to });
     else setRoute(null);
   };
   const swap = () => {
-    if (from?.id && to?.id) {
+    if (from && to) {
       setDraft({ from: to, to: from });
-      setRoute({ from: to.id, to: from.id });
+      setRoute({ from: to, to: from });
     }
   };
 
@@ -118,11 +123,11 @@ export function TravelView({ reload, theme, active }: Props) {
       <h1 className="sr-only">Route</h1>
       {/* Nur Von und Bis, dazwischen der Knopf zum Tauschen */}
       <div className="route-bar">
-        <PlaceField label="Von" icon={<StartIcon size={18} tone="start" />} value={from} onSelect={(place) => choose("from", place)} />
+        <PlaceField label="Von" icon={<StartIcon size={18} tone="start" />} value={from} saved={saved} onSaved={setSaved} onSelect={(place) => choose("from", place)} />
         <button className="round" onClick={swap} disabled={!route} aria-label="Von und Bis tauschen" title="Von und Bis tauschen">
           <SwapIcon size={17} />
         </button>
-        <PlaceField label="Bis" icon={<PinIcon size={18} tone="end" />} value={to} onSelect={(place) => choose("to", place)} />
+        <PlaceField label="Bis" icon={<PinIcon size={18} tone="end" />} value={to} saved={saved} onSaved={setSaved} onSelect={(place) => choose("to", place)} />
       </div>
 
       {/* Wie du fährst: nur die Reiter, die zur Strecke passen */}
@@ -175,19 +180,38 @@ export function TravelView({ reload, theme, active }: Props) {
 }
 
 /** Ein Feld für Von oder Bis: ohne Beispieltext, das Wort selbst steht im leeren Feld. */
-type PlaceFieldProps = { label: string; icon: ReactNode; value: JourneyPlace | null; onSelect: (place: JourneyPlace) => void };
+type PlaceFieldProps = {
+  label: string;
+  icon: ReactNode;
+  value: JourneyPlace | null;
+  saved: Saved;
+  onSaved: (saved: Saved) => void;
+  onSelect: (place: JourneyPlace) => void;
+};
 
-function PlaceField({ label, icon, value, onSelect }: PlaceFieldProps) {
+const detail = (place: JourneyPlace) => [KIND_LABEL[place.kind], place.area].filter(Boolean).join(" · ");
+
+function PlaceField({ label, icon, value, saved, onSaved, onSelect }: PlaceFieldProps) {
+  const isHome = (place: JourneyPlace) => place.id === saved.home?.id;
   return (
     <Search
       label={`${label}: Ort suchen`}
       placeholder={label}
       value={value?.name}
-      find={findPlaces}
+      find={(query, signal) =>
+        loadJourneyPlaces(query, saved.home, signal).then(({ places, error }) => ({ items: places, error }))
+      }
       keyOf={(place) => place.id}
       nameOf={(place) => place.name}
-      detailOf={(place) => [KIND_LABEL[place.kind], place.area].filter(Boolean).join(" · ")}
+      detailOf={detail}
       onSelect={onSelect}
+      // Beim Antippen: Zuhause und die letzten Orte
+      suggested={suggestions(saved)}
+      suggestedDetail={(place) => (isHome(place) ? "Zuhause" : detail(place))}
+      suggestedAction={(place) => ({
+        label: isHome(place) ? "Entfernen" : "Als Zuhause",
+        run: () => onSaved({ ...saved, home: isHome(place) ? null : place }),
+      })}
       minLength={3}
       delay={450}
       boxed

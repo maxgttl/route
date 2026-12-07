@@ -15,6 +15,10 @@ type Props<T> = {
   nameOf: (item: T) => string;
   detailOf?: (item: T) => string;
   onSelect: (item: T) => void;
+  /** Vorschläge, solange noch nichts getippt ist, mit eigenem Text und einem Knopf daneben */
+  suggested?: T[];
+  suggestedDetail?: (item: T) => string;
+  suggestedAction?: (item: T) => { label: string; run: () => void };
   /** Ab so vielen Zeichen wird gesucht, und so lange nach dem letzten Tastendruck (ms). */
   minLength?: number;
   delay?: number;
@@ -25,7 +29,8 @@ type Props<T> = {
 };
 
 /** Suchfeld mit Vorschlägen; fragt erst nach einer kurzen Tipppause. */
-export function Search<T>({ label, prefix, placeholder, value = "", find, keyOf, nameOf, detailOf, onSelect, minLength = 2, delay = 300, boxed = false, icon }: Props<T>) {
+export function Search<T>({ label, prefix, placeholder, value = "", find, keyOf, nameOf, detailOf, onSelect, minLength = 2, delay = 300, boxed = false, icon, suggested = [], suggestedDetail, suggestedAction }: Props<T>) {
+  const [focused, setFocused] = useState(false);
   const [query, setQuery] = useState(value);
   const [typing, setTyping] = useState(false);
   const [result, setResult] = useState<Result<T>>({ status: "idle" });
@@ -67,15 +72,50 @@ export function Search<T>({ label, prefix, placeholder, value = "", find, keyOf,
         }}
         ref={input}
         // Neu tippen ersetzt den gewählten Ort, statt an ihn anzuhängen ("Musterstadt HbBeispielburgf").
-        onFocus={(event) => event.target.select()}
+        onFocus={(event) => {
+          setFocused(true);
+          event.target.select();
+        }}
         onClick={(event) => {
           if (!typing) event.currentTarget.select();
         }}
-        onBlur={() => setTimeout(() => setTyping(false), 200)}
+        onBlur={() =>
+          setTimeout(() => {
+            if (document.activeElement === input.current) return;
+            setTyping(false);
+            setFocused(false);
+          }, 200)
+        }
         placeholder={placeholder}
         aria-label={label}
         autoComplete="off"
       />
+      {focused && suggested.length > 0 && result.status === "idle" && (!typing || !query.trim()) && (
+        <div className="results">
+          <ul>
+            {suggested.map((item) => (
+              <li key={keyOf(item)} className="suggestion">
+                <button
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setTyping(false);
+                    onSelect(item);
+                    input.current?.blur();
+                  }}
+                >
+                  <span>{nameOf(item)}</span>
+                  {suggestedDetail && <span className="sub">{suggestedDetail(item)}</span>}
+                </button>
+                {suggestedAction && (
+                  <button className="aside" onMouseDown={(event) => event.preventDefault()} onClick={suggestedAction(item).run}>
+                    {suggestedAction(item).label}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {result.status !== "idle" && (
         <div className="results">
           {result.status === "loading" && <p className="sub">Suche läuft …</p>}

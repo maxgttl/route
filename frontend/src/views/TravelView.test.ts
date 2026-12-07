@@ -4,8 +4,8 @@ import { routeHint, trainCountdown } from "./TravelView";
 import type { Connection } from "../api";
 import { at } from "../test/fixtures";
 
-const hbf: JourneyPlace = { id: "demo:hbf", name: "Musterstadt Hbf", kind: "station", area: "Musterstadt" };
-const linden: JourneyPlace = { id: "demo:linden", name: "Lindenallee", kind: "stop", area: "Musterstadt" };
+const hbf: JourneyPlace = { id: "demo:hbf", name: "Musterstadt Hbf", kind: "station", area: "Musterstadt", latitude: 50, longitude: 10 };
+const linden: JourneyPlace = { id: "demo:linden", name: "Lindenallee", kind: "stop", area: "Musterstadt", latitude: 50, longitude: 10 };
 
 describe("routeHint", () => {
   it("schweigt, solange alles passt", () => {

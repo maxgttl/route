@@ -1,6 +1,7 @@
 """Grundlegendes der API: Status, Schutz und Zugangsdaten."""
 
 import unittest
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
@@ -20,9 +21,40 @@ class ApiTest(unittest.TestCase):
     def test_rejects_foreign_host_names(self):
         self.assertEqual(client(base="http://evil.example").get("/api/status").status_code, 400)
 
-    def test_demo_has_home_in_the_search(self):
-        data = client(demo_sources()).get("/api/journey/places?q=Zuh").json()
-        self.assertEqual(data["places"][0]["id"], "home")
+
+CODE = "erfundener-testcode"
+
+
+class AccessTest(unittest.TestCase):
+    def test_locked_without_cookie(self):
+        self.assertEqual(client(demo_sources(access_code=CODE)).get("/api/status").status_code, 401)
+
+    def test_right_code_opens(self):
+        web = client(demo_sources(access_code=CODE))
+        response = web.post("/api/login", json={"code": CODE})
+        self.assertEqual(response.status_code, 204)
+        cookie = response.headers["set-cookie"]
+        self.assertIn("HttpOnly", cookie)
+        self.assertNotIn(CODE, cookie)
+        self.assertEqual(web.get("/api/status").status_code, 200)
+
+    def test_wrong_code(self):
+        web = client(demo_sources(access_code=CODE))
+        with mock.patch("route.api.time.sleep") as sleep:
+            self.assertEqual(web.post("/api/login", json={"code": "falsch"}).status_code, 403)
+        sleep.assert_called_once()
+        self.assertEqual(web.get("/api/status").status_code, 401)
+
+    def test_cookie_is_secure_outside_this_computer(self):
+        web = client(demo_sources(access_code=CODE, hosts=None), base="https://route.example")
+        self.assertIn("Secure", web.post("/api/login", json={"code": CODE}).headers["set-cookie"])
+
+    def test_missing_or_short_code_keeps_everything_closed(self):
+        for code in ("", "kurz"):
+            with self.subTest(code=code):
+                web = client(demo_sources(access_code=code))
+                self.assertEqual(web.get("/api/status").status_code, 503)
+                self.assertEqual(web.post("/api/login", json={"code": code}).status_code, 503)
 
 
 class CredentialsTest(unittest.TestCase):

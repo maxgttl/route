@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { loadStatus } from "./api";
+import { ApiError, loadStatus } from "./api";
+import { Gate } from "./components/Gate";
 import { MoonIcon, RefreshIcon, SunIcon } from "./components/icons";
 import { usePage } from "./route";
 import { useTheme } from "./theme";
@@ -12,9 +13,28 @@ export function App() {
   const [theme, toggleTheme] = useTheme();
   // Jede Erhöhung lädt alles neu.
   const [reload, setReload] = useState(0);
-  const status = useApi(loadStatus, 0);
+  // Antwortet der Server mit 401, fehlt der Zugangscode; nach der Eingabe wird neu gefragt.
+  const [session, setSession] = useState(0);
+  const [locked, setLocked] = useState(false);
+  const status = useApi(
+    (signal) =>
+      loadStatus(signal).then(
+        (data) => {
+          setLocked(false);
+          return data;
+        },
+        (error) => {
+          setLocked(error instanceof ApiError && error.status === 401);
+          throw error;
+        },
+      ),
+    session,
+  );
   const demo = status.status === "ready" && status.data.demo;
   const themeLabel = theme === "dark" ? "Helles Design" : "Dunkles Design";
+
+  if (locked) return <Gate onDone={() => setSession(session + 1)} />;
+  if (status.status === "loading") return null;
 
   return (
     <div className="app">

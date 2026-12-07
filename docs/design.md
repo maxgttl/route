@@ -20,6 +20,12 @@
   Die Abstände berücksichtigen den Rand des Bildschirms (`env(safe-area-inset-top)`).
 - Abschnitte haben eine kleine graue Überschrift. Flächen (`--fill`) nur für Knöpfe und Umschalter.
 
+## Gespeicherte Orte und Zugang
+
+- Ein angetipptes Feld zeigt "Zuhause" und die letzten fünf Orte; rechts "Als Zuhause" bzw. "Entfernen"
+  als blauer Text. Gespeichert wird nur im Browser.
+- Ohne gültiges Cookie steht nur die Code-Eingabe da: Titel, Feld, blauer Knopf "Öffnen".
+
 ## Regeln
 
 - Farbe nur für Bedeutung: Akzent (Blau) für Auswahl und "jetzt", Grün pünktlich, Orange
@@ -46,7 +52,7 @@ Leitfrage: Was brauche ich in diesem Moment? Jede Ansicht zeigt nur das.
   der Karte: "Von" ein Ring mit Punkt im Akzent, "Bis" eine Stecknadel in Textfarbe.
 - Sind Von und Bis derselbe Ort (auch zwei Treffer keine 150 m auseinander, etwa Bahnhof und
   Bahnhofsgebäude), sucht E.V. nichts und sagt das: "Von und Bis sind derselbe Ort".
-- Von und Bis suchen Orte: Bahnhof, Haltestelle, Adresse oder "Zuhause" (bisher nur in der Demo). Die Liste
+- Von und Bis suchen Orte: Bahnhof, Haltestelle, Adresse oder "Zuhause". Die Liste
   nennt, was ein Ort ist ("Haltestelle · Musterstadt"). Erst ab 3 Zeichen, nach einer kurzen Pause.
 - Nach der Wahl darunter die Reiter (wie man fährt).
   - Nur passende Reiter:

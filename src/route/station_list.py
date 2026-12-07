@@ -22,6 +22,8 @@ from route.trains import Station, TrainError
 URL = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-station/v1/netex"
 DEFAULT_PATH = Path.home() / ".cache" / "route" / "stations.json"
 MAX_AGE_SECONDS = 30 * 24 * 3600
+# Mitgelieferte Liste (CC0) für das Hosting: Eine Funktion kann nicht minutenlang im Hintergrund laden.
+BUNDLED = Path(__file__).with_name("stations.json")
 MAX_PAGES = 200  # Schutz vor einer endlosen Kette von "nächste Seite"
 RETRY_SECONDS = 10 * 60  # nach einem Fehler erst später erneut versuchen
 _NS = "{http://www.netex.org.uk/netex}"
@@ -111,7 +113,9 @@ class StationList:
         path: Path = DEFAULT_PATH,
         clock: Callable[[], float] = time.time,
         background: bool = True,
+        max_age: float = MAX_AGE_SECONDS,
     ) -> None:
+        self._max_age = max_age
         self._credentials = credentials
         self._fetch = fetch
         self._path = path
@@ -181,7 +185,7 @@ class StationList:
             stored = self._read_file()
             if stored is not None:
                 self._stations = stored[0]
-                if self._clock() - stored[1] > MAX_AGE_SECONDS:
+                if self._clock() - stored[1] > self._max_age:
                     self._start_download()  # alte Liste weiter nutzen, im Hintergrund erneuern
         if self._stations is None:
             self._start_download()
@@ -192,3 +196,12 @@ class StationList:
 
     def search(self, query: str) -> list[Station]:
         return search(self.stations(), query)
+
+
+if __name__ == "__main__":
+    # Mitgelieferte Liste erneuern: uv run python -m route.station_list (braucht DB_CLIENT_ID, DB_API_KEY)
+    from route.config import db_credentials
+
+    fresh = StationList(db_credentials, path=BUNDLED, background=False, max_age=float("-inf"))
+    fresh._download()
+    print(fresh._error or f"{len(fresh._stations or [])} Bahnhöfe gespeichert")

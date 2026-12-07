@@ -3,7 +3,7 @@
 Verbindungen von Ort zu Ort (zu Fuß, Rad, Straßenbahn, Zug) als kleine Web-App für Familie und
 Freunde. Nicht kommerziell. Entstanden aus der Route-Seite des Hobbyprojekts E.V.
 
-**Stand:** läuft lokal, noch nicht veröffentlicht und nicht gehostet.
+**Stand:** läuft lokal und ist für Vercel vorbereitet, aber noch nicht gehostet.
 
 ## Entwicklung
 
@@ -15,15 +15,30 @@ uv run python -m unittest discover -s tests
 (cd frontend && npm test)
 ```
 
+`ACCESS_CODE=… uv run python -m route.api --demo` zeigt auch die Code-Eingabe.
 Echte Daten brauchen `DB_CLIENT_ID` und `DB_API_KEY` (DB API Marketplace: OpenBoards, OpenStation).
-Vorher die offenen Punkte zu den Nutzungsbedingungen in [ADR 0001](docs/adr/0001-web-app.md) und
-[ADR 0002](docs/adr/0002-open-source.md) lesen.
+Die Bahnhofsliste liegt bei (`src/route/stations.json`, DB OpenStation, CC0); erneuern mit
+`uv run python -m route.station_list`.
+
+## Hosting (Vercel, noch nicht ausgeführt)
+
+`app.py` und `vercel.json` sind vorbereitet (Region Frankfurt). Im Vercel-Projekt drei
+Umgebungsvariablen setzen:
+
+| Name | Inhalt |
+|---|---|
+| `ACCESS_CODE` | gemeinsamer Zugangscode, lang und zufällig (mindestens 8 Zeichen) |
+| `DB_CLIENT_ID` | aus dem DB API Marketplace |
+| `DB_API_KEY` | aus dem DB API Marketplace |
+
+Ohne `ACCESS_CODE` bleibt die API gesperrt. Vorher die offene Frage zur DB-Tafel in
+[ADR 0001](docs/adr/0001-web-app.md) klären.
 
 ## Struktur
 
 ```text
 src/route/
-  api.py                     /api/status, /api/journey/places, /api/journeys, /api/trains, /api/map
+  api.py                     /api/login, /api/status, /api/journey/places, /api/journeys, /api/trains, /api/map
   journey.py, transitous.py  Route von Ort zu Ort: Kern (Reiter, Vorschlag) und Adapter für Transitous
   trains.py, db_openboards.py, station_list.py   Zugtafel und Bahnhofsliste der DB
   transit.py                 Liniennetz (bisher nur Demo)
@@ -35,13 +50,10 @@ frontend/src/
 
 ## Plan
 
-1. ~~Repo und Regeln~~
-2. ~~Route-Teile aus E.V. übernehmen, Demo läuft~~
-3. Ohne Gedächtnis auf dem Server: Orte vollständig vom Browser mitschicken, "Zuhause" und zuletzt
-   gesuchte Orte in `localStorage`
-4. Zwischenspeichern über `Cache-Control`
-5. Zugangscode (Cookie)
-6. Vercel (Region Frankfurt), Manifest und Icons für den iPhone-Home-Bildschirm
+1. ~~Repo und Regeln, Route-Teile aus E.V. übernehmen~~
+2. ~~Server ohne Gedächtnis, "Zuhause" und letzte Orte im Browser~~
+3. ~~Zugangscode, Vercel-Dateien, iPhone-Icon~~
+4. Offene Frage zur DB klären, dann erstes Deployment und auf echten Geräten prüfen
 
 ## Lizenz
 

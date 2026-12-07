@@ -1,31 +1,44 @@
 """Die API der Route-App. Start lokal: uv run python -m route.api [--demo]
 
-Endpunkte (alle nur lesend):
-  GET /api/status          zeigt, ob erfundene Demo-Daten laufen
-  GET /api/journey/places  Orte für Von und Bis (?q=): Haltestellen, Bahnhöfe, Adressen, Zuhause
-  GET /api/journeys        Verbindungen (?from=&to= IDs aus der Suche; ?mode=all|tram|walk|bike,
-                           ohne mode nur die passenden Reiter; ?shift=;
-                           ?mode=train&line=&at=&actual= Halte eines Zuges der DB-Tafel)
-  GET /api/trains          Zugtafel der DB (?from=&from_name=&to=&to_name=; ?shift= Stunden früher/später)
-  GET /api/map             Liniennetz: Mitte, Haltestellen und Linien
+Endpunkte (alle nur lesend, bis auf die Anmeldung wird nichts verändert):
+  POST /api/login          {"code": …} Zugangscode prüfen, setzt ein Cookie
+  GET  /api/status         zeigt, ob erfundene Demo-Daten laufen
+  POST /api/journey/places Orte für Von und Bis: {"q": …, "near": Ort?}
+  POST /api/journeys       Verbindungen: {"origin": Ort, "destination": Ort, "mode"?, "shift"?};
+                           ohne mode nur die passenden Reiter;
+                           mode "train" mit line, at, actual: Halte eines Zuges der DB-Tafel
+  GET  /api/trains         Zugtafel der DB (?from=&from_name=&to=&to_name=; ?shift= Stunden früher/später)
+  GET  /api/map            Liniennetz: Mitte, Haltestellen und Linien
+
+Der Server merkt sich nichts über Nutzer: Der Browser schickt jeden Ort vollständig mit.
+Suchtexte und Orte stehen im Anfragetext (POST), nicht in der Adresse, damit sie in keinem
+Zugriffsprotokoll landen (ADR 0003).
 """
 
+import hashlib
+import hmac
+import os
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Literal
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from route.config import Location, db_credentials
 from route.db_openboards import DbOpenBoards
-from route.demo import DEMO_DOORSTEP, HOME, DemoJourneys, DemoTrains, DemoTransit
+from route.demo import HOME, DemoJourneys, DemoTrains, DemoTransit
 from route.journey import MODES, SAME_TRAIN, TRAIN, Journey, JourneyError, JourneyPort, best, fitting_modes, same_place, same_train
 from route.journey import Place as JourneyPlace
+from route.station_list import BUNDLED, StationList
 from route.trains import Connection, Station, TrainError, TrainPort
 from route.transit import Line, Network, Point, TransitError, TransitPort
 from route.transitous import TransitousJourneys
@@ -38,6 +51,9 @@ SHIFT_LIMIT = (6, 24)
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 # Ohne "Zuhause" sucht die Ortssuche rund um die Mitte Deutschlands.
 GERMANY = Location("Deutschland", 51.16, 10.45)
+COOKIE = "route_session"
+COOKIE_SECONDS = 365 * 24 * 3600
+MIN_CODE_LENGTH = 8
 
 
 class FreshFiles(StaticFiles):
@@ -60,18 +76,21 @@ class Sources:
     trains: TrainPort | None = None
     transit: TransitPort | None = None  # Haltestellen und Linien für die Karte; None = noch keine Quelle
     journeys: JourneyPort | None = None  # Orte und Verbindungen; None = keine Quelle
-    doorstep: Location | None = None  # "Zuhause"; bisher nur im Demo-Modus
     now: Callable[[], datetime] = datetime.now
     demo: bool = False
+    # None: ohne Zugangscode (nur lokal). Zu kurz oder leer: alles gesperrt.
+    access_code: str | None = None
+    hosts: tuple[str, ...] | None = ("127.0.0.1", "localhost")  # None: jeder Hostname (hinter Vercel)
 
 
-def real_sources() -> Sources:
-    return Sources(trains=DbOpenBoards(db_credentials), journeys=TransitousJourneys())
+def real_sources(**options) -> Sources:
+    stations = StationList(db_credentials, path=BUNDLED, max_age=float("inf")) if BUNDLED.is_file() else None
+    return Sources(trains=DbOpenBoards(db_credentials, station_list=stations), journeys=TransitousJourneys(), **options)
 
 
-def demo_sources() -> Sources:
-    return Sources(center=HOME, trains=DemoTrains(), transit=DemoTransit(), journeys=DemoJourneys(),
-                   doorstep=DEMO_DOORSTEP, demo=True)
+def demo_sources(**options) -> Sources:
+    return Sources(center=HOME, trains=DemoTrains(), transit=DemoTransit(), journeys=DemoJourneys(), demo=True,
+                   **options)
 
 
 def _naive(moment: datetime) -> datetime:
@@ -110,8 +129,9 @@ def connection_json(connection: Connection) -> dict:
 
 
 def journey_place_json(place: JourneyPlace) -> dict:
-    """Ein Ort für Von und Nach, ohne Koordinaten: Die Oberfläche schickt nur die ID zurück."""
-    return {"id": place.id, "name": place.name, "kind": place.kind, "area": place.area}
+    """Ein Ort für Von und Bis, so wie der Browser ihn speichert und wieder mitschickt."""
+    return {"id": place.id, "name": place.name, "kind": place.kind, "area": place.area,
+            "latitude": place.latitude, "longitude": place.longitude}
 
 
 def journey_json(journey: Journey) -> dict:
@@ -155,20 +175,80 @@ def network_json(network: Network) -> dict:
     }
 
 
+class PlaceBody(BaseModel):
+    id: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=200)
+    kind: Literal["station", "stop", "address", "place", "home"]
+    area: str = Field("", max_length=200)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+    def place(self) -> JourneyPlace:
+        return JourneyPlace(self.id, self.name, self.kind, self.latitude, self.longitude, self.area)
+
+
+class SearchBody(BaseModel):
+    q: str = Field(min_length=2, max_length=80)
+    near: PlaceBody | None = None  # "Zuhause" aus dem Browser: Treffer in der Nähe zuerst
+
+
+class JourneysBody(BaseModel):
+    origin: PlaceBody
+    destination: PlaceBody
+    mode: Literal["all", "tram", "walk", "bike", "train"] | None = None
+    shift: int = Field(0, ge=0, le=SHIFT_LIMIT[1])
+    line: str = Field("", max_length=20)
+    at: datetime | None = None
+    actual: datetime | None = None
+
+
+class LoginBody(BaseModel):
+    code: str = Field(max_length=200)
+
+
+def session_token(code: str) -> str:
+    """Was im Cookie steht: aus dem Code berechnet, verrät ihn aber nicht. Neuer Code = alle abgemeldet."""
+    return hmac.new(code.encode(), b"route-session", hashlib.sha256).hexdigest()
+
+
 def create_app(sources: Sources | None = None) -> FastAPI:
     sources = sources or real_sources()
     # Ohne die automatischen Doku-Seiten: Sie laden Skripte aus dem Internet.
     app = FastAPI(title="Route", docs_url=None, redoc_url=None, openapi_url=None)
-    # Vorerst nur Anfragen an den eigenen Rechner; schützt vor "DNS Rebinding".
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    if sources.hosts:  # lokal nur Anfragen an den eigenen Rechner; schützt vor "DNS Rebinding"
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(sources.hosts))
+    code = sources.access_code
+    usable = code is not None and len(code) >= MIN_CODE_LENGTH
+
+    @app.middleware("http")
+    async def require_code(request: Request, call_next):
+        path = request.url.path
+        if code is not None and path.startswith("/api/"):
+            if not usable:
+                return JSONResponse({"detail": "Der Zugangscode ist nicht eingerichtet"}, status_code=503)
+            given = request.cookies.get(COOKIE, "")
+            if path != "/api/login" and not hmac.compare_digest(given.encode(), session_token(code).encode()):
+                return JSONResponse({"detail": "Zugangscode fehlt"}, status_code=401)
+        return await call_next(request)
+
+    @app.post("/api/login", status_code=204)
+    def login(body: LoginBody, request: Request) -> Response:
+        response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+        if code is None:
+            return response
+        if not hmac.compare_digest(body.code.strip().encode(), code.encode()):
+            time.sleep(1)  # bremst das Durchprobieren
+            raise HTTPException(status_code=403, detail="Der Code stimmt nicht")
+        local = request.url.hostname in ("127.0.0.1", "localhost")
+        response.set_cookie(COOKIE, session_token(code), max_age=COOKIE_SECONDS, httponly=True,
+                            samesite="strict", secure=not local)
+        return response
 
     @app.get("/api/status")
     def status(response: Response) -> dict:
         response.headers["Cache-Control"] = "no-store"
         return {"demo": sources.demo}
 
-    # Orte aus der Suche, nach ID: Die Oberfläche schickt nur IDs, keine Koordinaten.
-    known_places: dict[str, JourneyPlace] = {}
     # Bahnhöfe der DB zu Ortsnamen (für den Reiter "Zug"); None = kein Bahnhof der DB
     db_stations: dict[str, Station | None] = {}
 
@@ -176,17 +256,13 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         spot = sources.doorstep
         return None if spot is None else JourneyPlace("home", "Zuhause", "home", spot.latitude, spot.longitude)
 
-    def remember(place: JourneyPlace) -> JourneyPlace:
-        if len(known_places) > 2000:  # nicht endlos wachsen lassen
-            known_places.clear()
-        known_places[place.id] = place
-        return place
-
     def db_station(place: JourneyPlace) -> Station | None:
         """Der Bahnhof der DB mit genau diesem Namen, für die Tafel unter "Zug"."""
         if place.kind != "station" or sources.trains is None:
             return None
         if place.name not in db_stations:
+            if len(db_stations) > 2000:  # nicht endlos wachsen lassen
+                db_stations.clear()
             try:
                 matches = sources.trains.stations(place.name)
             except TrainError:
@@ -195,42 +271,26 @@ def create_app(sources: Sources | None = None) -> FastAPI:
             db_stations[place.name] = next((s for s in matches if s.name.casefold() == wanted), None)
         return db_stations[place.name]
 
-    @app.get("/api/journey/places")
-    def journey_places(response: Response, q: str = Query(min_length=2, max_length=80)) -> dict:
+    @app.post("/api/journey/places")
+    def journey_places(body: SearchBody, response: Response) -> dict:
         response.headers["Cache-Control"] = "no-store"
-        home = doorstep()
-        result = [home] if home and "zuhause".startswith(q.strip().casefold()) else []
         if sources.journeys is None:
-            return {"places": [journey_place_json(p) for p in result], "error": "Keine Quelle für Orte eingerichtet"}
+            return {"places": [], "error": "Keine Quelle für Orte eingerichtet"}
         try:
-            result += [remember(p) for p in sources.journeys.search(q, sources.doorstep or sources.center)]
+            found = sources.journeys.search(body.q, body.near.place().location if body.near else sources.center)
         except JourneyError as error:
-            return {"places": [journey_place_json(p) for p in result], "error": str(error)}
-        return {"places": [journey_place_json(p) for p in result], "error": None}
+            return {"places": [], "error": str(error)}
+        return {"places": [journey_place_json(p) for p in found], "error": None}
 
-    @app.get("/api/journeys")
-    def journeys(
-        response: Response,
-        origin_id: str | None = Query(None, alias="from", max_length=200),
-        target_id: str | None = Query(None, alias="to", max_length=200),
-        mode: str | None = Query(None, pattern="^(" + "|".join((*MODES, "all", TRAIN)) + ")$"),
-        shift: int = Query(0, ge=0, le=SHIFT_LIMIT[1]),
-        line: str = Query("", max_length=20),
-        at: datetime | None = Query(None),
-        actual: datetime | None = Query(None),
-    ) -> dict:
+    @app.post("/api/journeys")
+    def journeys(body: JourneysBody, response: Response) -> dict:
         response.headers["Cache-Control"] = "no-store"
         if sources.journeys is None:
             raise HTTPException(status_code=503, detail="Keine Quelle für Verbindungen eingerichtet")
         result: dict = {"origin": None, "destination": None, "modes": [], "stations": None,
                         "journeys": [], "best": None, "missing": [], "error": None}
-        if not origin_id or not target_id:
-            raise HTTPException(status_code=422, detail="Von und Nach fehlen")
-        home = doorstep()
-        places = {**known_places, **({"home": home} if home else {})}
-        if origin_id not in places or target_id not in places:
-            raise HTTPException(status_code=404, detail="Ort nicht mehr bekannt, bitte neu suchen")
-        origin, destination = places[origin_id], places[target_id]
+        origin, destination = body.origin.place(), body.destination.place()
+        mode, shift = body.mode, body.shift
         if same_place(origin, destination):
             raise HTTPException(status_code=422, detail="Von und Bis sind derselbe Ort")
         result.update(origin=journey_place_json(origin), destination=journey_place_json(destination))
@@ -247,7 +307,7 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         if mode not in modes:
             return {**result, "error": "Diese Art passt nicht zu dieser Strecke"}
         if mode == TRAIN:
-            return {**result, **train_halts(origin, destination, line, at, actual)}
+            return {**result, **train_halts(origin, destination, body.line, body.at, body.actual)}
 
         # "Alle": durchgehende Verbindungen und, wo es passt, zu Fuß und Rad zum Vergleich.
         depart = sources.now() + timedelta(hours=shift)
@@ -291,7 +351,8 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         target_name: str = Query("", alias="to_name", max_length=80),
         shift: int = Query(0, ge=-SHIFT_LIMIT[0], le=SHIFT_LIMIT[1]),
     ) -> dict:
-        response.headers["Cache-Control"] = "no-store"
+        # Die Tafel darf der Browser eine Minute wiederverwenden; "private": kein Zwischenspeicher für alle.
+        response.headers["Cache-Control"] = "private, max-age=60"
         # "Früher" und "Später": die Tafel beginnt `shift` Stunden vor oder nach jetzt.
         start = sources.now() + timedelta(hours=shift)
         origin = Station(origin_eva, origin_name or origin_eva)
@@ -335,6 +396,8 @@ def create_app(sources: Sources | None = None) -> FastAPI:
 
 
 if __name__ == "__main__":
-    app = create_app(demo_sources() if "--demo" in sys.argv else real_sources())
+    # ACCESS_CODE ist lokal freiwillig, zum Ausprobieren der Anmeldung.
+    build = demo_sources if "--demo" in sys.argv else real_sources
+    app = create_app(build(access_code=os.environ.get("ACCESS_CODE")))
     # Ohne Zugriffsprotokoll: Die Adressen der Anfragen enthalten Suchtexte.
     uvicorn.run(app, host=HOST, port=PORT, access_log=False)

@@ -181,117 +181,105 @@ class Trains:
         return []
 
 
-def _client(journeys=None, doorstep=Location("Zu Hause", 50.012, 10.0), trains=Trains()):
-    sources = Sources(center=CENTER, trains=trains, journeys=journeys, doorstep=doorstep, now=lambda: NOW)
+def _client(journeys=None, trains=Trains()):
+    sources = Sources(center=CENTER, trains=trains, journeys=journeys, now=lambda: NOW)
     return TestClient(create_app(sources), base_url="http://127.0.0.1")
 
 
-def _ids(client, *queries):
-    return [client.get(f"/api/journey/places?q={q}").json()["places"][0]["id"] for q in queries]
+def _where(id, name, kind, latitude, longitude=10.0):
+    return {"id": id, "name": name, "kind": kind, "area": "", "latitude": latitude, "longitude": longitude}
+
+
+# Orte, wie der Browser sie mitschickt
+PLACES = {p.id: _where(p.id, p.name, p.kind, p.latitude) for p in FakeJourneys.PLACES}
+PLACES["home"] = _where("home", "Zuhause", "home", 50.012)
+
+
+def _go(client, origin, destination, **extra):
+    return client.post("/api/journeys", json={"origin": PLACES[origin], "destination": PLACES[destination], **extra})
 
 
 class JourneysApiTest(unittest.TestCase):
-    def test_search_without_coordinates_and_home_first(self):
-        data = _client(FakeJourneys()).get("/api/journey/places?q=zu").json()
-        self.assertEqual(data["places"], [{"id": "home", "name": "Zuhause", "kind": "home", "area": ""}])
-        data = _client(FakeJourneys()).get("/api/journey/places?q=linden").json()
+    def test_search_returns_whole_places(self):
+        data = _client(FakeJourneys()).post("/api/journey/places", json={"q": "linden"}).json()
         self.assertEqual([p["kind"] for p in data["places"]], ["stop", "address"])
-        self.assertNotIn("latitude", data["places"][0])
+        self.assertEqual(data["places"][0], PLACES["p_linden"])
 
-    def test_tabs_only_with_mode_no_request(self):
+    def test_search_text_is_not_accepted_in_the_address(self):
+        self.assertNotEqual(_client(FakeJourneys()).get("/api/journey/places?q=linden").status_code, 200)
+
+    def test_tabs_only_without_mode_no_request(self):
         fake = FakeJourneys()
-        client = _client(fake)
-        linden, = _ids(client, "linden")
-        data = client.get(f"/api/journeys?from=home&to={linden}").json()
+        data = _go(_client(fake), "home", "p_linden").json()
         self.assertEqual(data["modes"], ["all", "tram", "walk", "bike"])
-        self.assertEqual((data["journeys"], data["stations"]), ([], None))
-        self.assertEqual([call for call in fake.calls if call[0] != "search"], [])
+        self.assertEqual((data["journeys"], data["stations"], fake.calls), ([], None, []))
 
     def test_two_db_stations_get_the_train_tab(self):
-        client = _client(FakeJourneys())
-        hbf, far = _ids(client, "musterstadt", "beispiel")
-        data = client.get(f"/api/journeys?from={hbf}&to={far}").json()
+        data = _go(_client(FakeJourneys()), "p_hbf", "p_far").json()
         self.assertEqual(data["modes"], ["all", "train"])  # 44 km: weder Fuß, Rad noch Straßenbahn
         self.assertEqual(data["stations"], {"from": {"eva": "1000001", "name": "Musterstadt Hbf"},
                                             "to": {"eva": "1000002", "name": "Beispielburg"}})
 
     def test_all_compares_with_walk_and_bike(self):
-        fake = FakeJourneys()
-        client = _client(fake)
-        linden, = _ids(client, "linden")
-        data = client.get(f"/api/journeys?from=home&to={linden}&mode=all").json()
+        data = _go(_client(FakeJourneys()), "home", "p_linden", mode="all").json()
         self.assertEqual([j["mode"] for j in data["journeys"]], ["all", "walk", "bike"])
         self.assertEqual(data["best"], 2)  # das Rad kommt am frühesten an
         leg = data["journeys"][0]["legs"][0]
         self.assertEqual((leg["line"], leg["path"][0]), ("1", [10.0, 50.0]))  # Länge, Breite
         halts = [(h["name"], h["position"], h["time"]) for h in leg["halts"]]
-        self.assertEqual(halts, [("Zuhause", [10.0, 50.0], data["journeys"][0]["legs"][0]["start"]),
-                                 ("Mitte", [10.0, 50.005], None)])  # ohne Zeit: null
+        self.assertEqual(halts, [("Zuhause", [10.0, 50.0], leg["start"]), ("Mitte", [10.0, 50.005], None)])
 
     def test_all_names_what_is_missing(self):
-        client = _client(FakeJourneys(fail=("walk",)))
-        linden, = _ids(client, "linden")
-        data = client.get(f"/api/journeys?from=home&to={linden}&mode=all").json()
+        data = _go(_client(FakeJourneys(fail=("walk",))), "home", "p_linden", mode="all").json()
         self.assertEqual(data["missing"], [{"mode": "walk", "reason": "kein Weg: walk"}])
         self.assertIsNone(data["error"])
 
     def test_single_mode_error(self):
-        client = _client(FakeJourneys(fail=("tram",)))
-        linden, = _ids(client, "linden")
-        data = client.get(f"/api/journeys?from=home&to={linden}&mode=tram").json()
+        data = _go(_client(FakeJourneys(fail=("tram",))), "home", "p_linden", mode="tram").json()
         self.assertEqual((data["journeys"], data["error"], data["missing"]), ([], "kein Weg: tram", []))
 
     def test_mode_that_does_not_fit(self):
         fake = FakeJourneys()
-        client = _client(fake)
-        hbf, far = _ids(client, "musterstadt", "beispiel")
-        data = client.get(f"/api/journeys?from={hbf}&to={far}&mode=walk").json()
-        self.assertEqual(data["journeys"], [])
+        data = _go(_client(fake), "p_hbf", "p_far", mode="walk").json()
+        self.assertEqual((data["journeys"], fake.calls), ([], []))
         self.assertIn("passt nicht", data["error"])
-        self.assertEqual([call for call in fake.calls if call[0] != "search"], [])
 
     def test_halts_of_a_board_train(self):
         fake = FakeJourneys()
         client = _client(fake)
-        hbf, far = _ids(client, "musterstadt", "beispiel")
-        url = f"/api/journeys?from={hbf}&to={far}&mode=train&line=RE%204"
-        data = client.get(url + "&at=2030-03-05T07:42:00").json()
+        data = _go(client, "p_hbf", "p_far", mode="train", line="RE 4", at="2030-03-05T07:42:00").json()
         self.assertIsNone(data["error"])
         [journey] = data["journeys"]
         [leg] = journey["legs"]  # nur der Zug, ohne Fußweg im Bahnhof
         self.assertEqual((leg["mode"], leg["start"], [h["name"] for h in leg["halts"]]),
                          ("train", "2030-03-05T07:42:00", ["Musterstadt Hbf", "Wiesental", "Beispielburg"]))
-        self.assertEqual(fake.calls[-1], ("train", hbf, far))
+        self.assertEqual(fake.calls[-1], ("train", "p_hbf", "p_far"))
         # Ein anderer Zug zur selben Zeit: lieber nichts als falsche Halte
-        other = client.get(url.replace("RE%204", "S%208") + "&at=2030-03-05T07:42:00").json()
+        other = _go(client, "p_hbf", "p_far", mode="train", line="S 8", at="2030-03-05T07:42:00").json()
         self.assertEqual((other["journeys"], other["error"]), ([], "Transitous kennt die Halte des S 8 um 07:42 nicht"))
-        self.assertEqual(client.get(f"/api/journeys?from={hbf}&to={far}&mode=train").status_code, 422)
+        self.assertEqual(_go(client, "p_hbf", "p_far", mode="train").status_code, 422)
 
+    def test_same_place(self):
         client = _client(FakeJourneys())
-        self.assertEqual(client.get("/api/journeys?from=home&to=gibtsnicht").status_code, 404)
-        self.assertEqual(client.get("/api/journeys?from=home&to=home").status_code, 422)
+        self.assertEqual(_go(client, "home", "home").status_code, 422)
         # Andere ID, aber gleich daneben (wie Bahnhof und Bahnhofsgebäude): auch derselbe Ort
-        address, = _ids(client, "lindenallee 12")
-        response = client.get(f"/api/journeys?from=home&to={address}")
+        response = _go(client, "home", "p_adr")
         self.assertEqual((response.status_code, response.json()["detail"]), (422, "Von und Bis sind derselbe Ort"))
-        self.assertEqual(client.get("/api/journeys?from=home").status_code, 422)
 
-    def test_without_doorstep_no_home(self):
-        client = _client(FakeJourneys(), doorstep=None)
-        self.assertEqual(client.get("/api/journey/places?q=zu").json()["places"], [])
-        self.assertEqual(client.get("/api/journeys?from=home&to=p_hbf").status_code, 404)
+    def test_invalid_place_is_rejected(self):
+        broken = {**PLACES["home"], "latitude": 200}
+        body = {"origin": broken, "destination": PLACES["p_far"]}
+        self.assertEqual(_client(FakeJourneys()).post("/api/journeys", json=body).status_code, 422)
 
     def test_shift_departs_later(self):
-        client = _client(FakeJourneys())
-        linden, = _ids(client, "linden")
-        data = client.get(f"/api/journeys?from=home&to={linden}&mode=tram&shift=2").json()
+        data = _go(_client(FakeJourneys()), "home", "p_linden", mode="tram", shift=2).json()
         self.assertEqual(data["journeys"][0]["leave"], "2030-03-05T09:30:00")
 
     def test_without_source(self):
-        self.assertEqual(_client(None).get("/api/journeys?from=a&to=b").status_code, 503)
+        self.assertEqual(_go(_client(None), "home", "p_far").status_code, 503)
 
     def test_rejects_unknown_mode(self):
-        self.assertEqual(_client(FakeJourneys()).get("/api/journeys?from=home&to=p_hbf&mode=boot").status_code, 422)
+        self.assertEqual(_go(_client(FakeJourneys()), "home", "p_hbf", mode="boot").status_code, 422)
 
 
 if __name__ == "__main__":
