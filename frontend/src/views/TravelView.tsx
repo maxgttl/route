@@ -1,19 +1,26 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { Connection, Journey, JourneyLeg, JourneyMode, JourneyPlace, JourneyRoute, JourneysResponse, TrainsResponse } from "../api";
 import { loadJourneyPlaces, loadJourneys, loadTrainHalts, loadTrains } from "../api";
 import { Search } from "../components/Search";
 import { HaltStrip, liveIndex } from "../components/HaltStrip";
 import { MODE_LABEL, MapPane, Timeline, Trip, journeyTitle, useSimRunning } from "../components/Trip";
 import { LinePill, Platform, TimeCell, TrainState, departed, statusOf, stillWaiting } from "../components/trains";
+import { Favorites } from "../components/Favorites";
 import { type Saved, loadSaved, remember, storeSaved, suggestions } from "../places";
+import { type Position, greeting, originFor } from "../start";
+import { useLocation } from "../useLocation";
 import { useJourneySim } from "../simulation";
 import { Loading, Problem, Section } from "../components/ui";
-import { ChevronIcon, ChevronLeftIcon, MapIcon, PinIcon, StartIcon, SwapIcon } from "../components/icons";
+import { ChevronIcon, ChevronLeftIcon, LocateIcon, MapIcon, PinIcon, StartIcon, SwapIcon } from "../components/icons";
 import { clock, countdown, duration } from "../format";
 import type { Theme } from "../theme";
 import { useApi, useNow, useSticky } from "../useApi";
 
+const StartMap = lazy(() => import("../components/StartMap"));
+
 type Props = {
+  /** Nur im Demo-Modus: der erfundene Standort */
+  demoLocation?: Position;
   /** Ändert sich bei "Aktualisieren". */
   reload: number;
   theme: Theme;
@@ -42,7 +49,7 @@ export function routeHint({ from, to }: Draft): string | null {
   return from && to && from.id === to.id ? "Von und Bis sind derselbe Ort. Wähle ein anderes Ziel." : null;
 }
 
-export function TravelView({ reload, theme, active }: Props) {
+export function TravelView({ reload, theme, active, demoLocation }: Props) {
   // Nichts vorgewählt: Erst wenn Von und Bis gewählt sind, wird gesucht.
   const [route, setRouteState] = useState<JourneyRoute | null>(null);
   // Von ohne Nach (oder umgekehrt): steht im Feld, gesucht wird noch nicht.
@@ -53,6 +60,7 @@ export function TravelView({ reload, theme, active }: Props) {
     setSavedState(next);
     storeSaved(next);
   };
+  const { here, locate, searching, failed } = useLocation(demoLocation);
   const [tab, setTabState] = useState<JourneyMode | null>(null);
   // Stunden nach (bei der Zugtafel auch vor) jetzt
   const [shift, setShift] = useState(0);
@@ -100,7 +108,8 @@ export function TravelView({ reload, theme, active }: Props) {
   );
 
   // In den Feldern: die gewählten Orte (nach dem Laden so, wie die API sie kennt)
-  const from = info?.origin ?? draft.from;
+  // Ist Von leer, gilt der Standort.
+  const from = info?.origin ?? draft.from ?? (route ? null : here);
   const to = info?.destination ?? draft.to;
 
   const choose = (side: "from" | "to", place: JourneyPlace) => {
@@ -110,6 +119,20 @@ export function TravelView({ reload, theme, active }: Props) {
     if (next.from && next.to && next.from.id !== next.to.id) setRoute({ from: next.from, to: next.to });
     else setRoute(null);
   };
+  // Tipp auf einen Favoriten: gleich die Verbindung dorthin
+  const go = (place: JourneyPlace) => {
+    const next: Draft = { from: originFor(place, draft.from, here, saved.home), to: place };
+    setSaved(remember(saved, place));
+    setDraft(next);
+    if (next.from) setRoute({ from: next.from, to: place });
+    window.scrollTo({ top: 0 });
+  };
+  const back = () => {
+    setDraft({ from: null, to: null });
+    setRoute(null);
+  };
+  const point = (place: JourneyPlace | null): [number, number] | null => (place ? [place.longitude, place.latitude] : null);
+  const fresh = !saved.home && saved.favorites.length === 0 && saved.recent.length === 0;
   const swap = () => {
     if (from && to) {
       setDraft({ from: to, to: from });
@@ -121,13 +144,32 @@ export function TravelView({ reload, theme, active }: Props) {
     <>
       {/* Ohne sichtbaren Titel: Von und Bis sind der Kopf der Seite (wie in Apple Karten) */}
       <h1 className="sr-only">Route</h1>
+      {route ? (
+        <button className="link back" onClick={back}>
+          <ChevronLeftIcon size={14} />
+          Start
+        </button>
+      ) : (
+        <div className="start-map">
+          {active && (
+            <Suspense fallback={null}>
+              <StartMap theme={theme} here={point(here)} around={point(saved.home) ?? (demoLocation ? [demoLocation.longitude, demoLocation.latitude] : null)} />
+            </Suspense>
+          )}
+          <button className="locate" onClick={locate} aria-label="Meinen Standort verwenden" title="Meinen Standort verwenden">
+            <LocateIcon size={18} />
+          </button>
+        </div>
+      )}
+      <div className={route ? undefined : "start-sheet"}>
+      {!route && <p className="greeting">{fresh ? "Hallo" : greeting(new Date().getHours())}</p>}
       {/* Nur Von und Bis, dazwischen der Knopf zum Tauschen */}
       <div className="route-bar">
         <PlaceField label="Von" icon={<StartIcon size={18} tone="start" />} value={from} saved={saved} onSaved={setSaved} onSelect={(place) => choose("from", place)} />
         <button className="round" onClick={swap} disabled={!route} aria-label="Von und Bis tauschen" title="Von und Bis tauschen">
           <SwapIcon size={17} />
         </button>
-        <PlaceField label="Bis" icon={<PinIcon size={18} tone="end" />} value={to} saved={saved} onSaved={setSaved} onSelect={(place) => choose("to", place)} />
+        <PlaceField label="Bis" placeholder={route ? undefined : "Wohin?"} icon={<PinIcon size={18} tone="end" />} value={to} saved={saved} onSaved={setSaved} onSelect={(place) => choose("to", place)} />
       </div>
 
       {/* Wie du fährst: nur die Reiter, die zur Strecke passen */}
@@ -144,6 +186,16 @@ export function TravelView({ reload, theme, active }: Props) {
       )}
 
       {!route && routeHint(draft) && <p className="sub">{routeHint(draft)}</p>}
+      {!route && !draft.from && draft.to && !here && <p className="sub">Wähle noch, von wo du losfährst.</p>}
+      {!route && !here && (
+        <button className="pill-button use-location" onClick={locate} disabled={searching}>
+          <LocateIcon size={14} />
+          {searching ? "Standort wird gesucht …" : "Meinen Standort verwenden"}
+        </button>
+      )}
+      {!route && !here && failed && <p className="sub">Standort nicht verfügbar. Gib bei "Von" einen Ort ein.</p>}
+      {!route && <Favorites saved={saved} onSaved={setSaved} onGo={go} />}
+      </div>
       {route && meta.status === "loading" && <Loading text="Orte werden gesucht …" />}
       {route && meta.status === "error" && <Problem>{meta.message}</Problem>}
       {info?.error && <Problem>{info.error}</Problem>}
@@ -182,6 +234,7 @@ export function TravelView({ reload, theme, active }: Props) {
 /** Ein Feld für Von oder Bis: ohne Beispieltext, das Wort selbst steht im leeren Feld. */
 type PlaceFieldProps = {
   label: string;
+  placeholder?: string;
   icon: ReactNode;
   value: JourneyPlace | null;
   saved: Saved;
@@ -191,12 +244,12 @@ type PlaceFieldProps = {
 
 const detail = (place: JourneyPlace) => [KIND_LABEL[place.kind], place.area].filter(Boolean).join(" · ");
 
-function PlaceField({ label, icon, value, saved, onSaved, onSelect }: PlaceFieldProps) {
+function PlaceField({ label, placeholder, icon, value, saved, onSaved, onSelect }: PlaceFieldProps) {
   const isHome = (place: JourneyPlace) => place.id === saved.home?.id;
   return (
     <Search
       label={`${label}: Ort suchen`}
-      placeholder={label}
+      placeholder={placeholder ?? label}
       value={value?.name}
       find={(query, signal) =>
         loadJourneyPlaces(query, saved.home, signal).then(({ places, error }) => ({ items: places, error }))

@@ -15,7 +15,8 @@ def client(sources=Sources(), base="http://127.0.0.1"):
 
 class ApiTest(unittest.TestCase):
     def test_reports_demo_mode(self):
-        self.assertEqual(client(demo_sources()).get("/api/status").json(), {"demo": True})
+        status = client(demo_sources()).get("/api/status").json()
+        self.assertEqual((status["demo"], sorted(status["location"])), (True, ["latitude", "longitude"]))
         self.assertEqual(client().get("/api/status").json(), {"demo": False})
 
     def test_rejects_foreign_host_names(self):

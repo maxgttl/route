@@ -38,7 +38,7 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
 export const login = (code: string) => post<void>("/api/login", { code });
 
 export const loadStatus = (signal: AbortSignal) =>
-  get<{ demo: boolean }>("/api/status", signal);
+  get<{ demo: boolean; location?: { latitude: number; longitude: number } }>("/api/status", signal);
 
 // Karte: Positionen als [Länge, Breite], so wie MapLibre und GeoJSON sie erwarten.
 export type LonLat = [number, number];

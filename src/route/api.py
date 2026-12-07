@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 
 from route.config import Location, db_credentials
 from route.db_openboards import DbOpenBoards
-from route.demo import HOME, DemoJourneys, DemoTrains, DemoTransit
+from route.demo import DEMO_DOORSTEP, HOME, DemoJourneys, DemoTrains, DemoTransit
 from route.journey import MODES, SAME_TRAIN, TRAIN, Journey, JourneyError, JourneyPort, best, fitting_modes, same_place, same_train
 from route.journey import Place as JourneyPlace
 from route.station_list import BUNDLED, StationList
@@ -247,7 +247,10 @@ def create_app(sources: Sources | None = None) -> FastAPI:
     @app.get("/api/status")
     def status(response: Response) -> dict:
         response.headers["Cache-Control"] = "no-store"
-        return {"demo": sources.demo}
+        if not sources.demo:
+            return {"demo": False}
+        # Erfundener Standort: In der Demo fragt die Oberfläche den echten nie ab.
+        return {"demo": True, "location": {"latitude": DEMO_DOORSTEP.latitude, "longitude": DEMO_DOORSTEP.longitude}}
 
     # Bahnhöfe der DB zu Ortsnamen (für den Reiter "Zug"); None = kein Bahnhof der DB
     db_stations: dict[str, Station | None] = {}

@@ -696,34 +696,40 @@ code {
 }
 
 .transit-map .maplibregl-ctrl-group,
-.journey-map .maplibregl-ctrl-group {
+.journey-map .maplibregl-ctrl-group,
+.start-map .maplibregl-ctrl-group {
   background: var(--bg);
   border-radius: 8px;
   box-shadow: 0 0 0 1px var(--line);
 }
 
 .transit-map .maplibregl-ctrl-group button + button,
-.journey-map .maplibregl-ctrl-group button + button {
+.journey-map .maplibregl-ctrl-group button + button,
+.start-map .maplibregl-ctrl-group button + button {
   border-top-color: var(--line);
 }
 
 /* Spezifischer als MapLibres eigenes CSS, das erst mit der Karte nachgeladen wird. */
 .transit-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
-.journey-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+.journey-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
+.start-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background-color: var(--bg);
   color: var(--sub);
   font-size: 11px;
 }
 
 .transit-map .maplibregl-ctrl-attrib a,
-.journey-map .maplibregl-ctrl-attrib a {
+.journey-map .maplibregl-ctrl-attrib a,
+.start-map .maplibregl-ctrl-attrib a {
   color: inherit;
 }
 
 [data-theme="dark"] .transit-map .maplibregl-ctrl-icon,
 [data-theme="dark"] .transit-map .maplibregl-ctrl-attrib-button,
 [data-theme="dark"] .journey-map .maplibregl-ctrl-icon,
-[data-theme="dark"] .journey-map .maplibregl-ctrl-attrib-button {
+[data-theme="dark"] .journey-map .maplibregl-ctrl-attrib-button,
+[data-theme="dark"] .start-map .maplibregl-ctrl-icon,
+[data-theme="dark"] .start-map .maplibregl-ctrl-attrib-button {
   filter: invert(1);
 }
 
@@ -1336,5 +1342,184 @@ code {
 
   .journey-map-box {
     order: -1;
+  }
+}
+
+/* Startseite: Karte oben, darüber das Blatt mit Suche, Favoriten und Zuletzt */
+.start-map {
+  position: relative;
+  height: 260px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--fill);
+}
+/* Höhe statt position: MapLibre setzt selbst position: relative. */
+.start-canvas {
+  height: 100%;
+}
+/* Der Quellenhinweis bleibt über dem Blatt sichtbar. */
+.start-map .maplibregl-ctrl-bottom-right {
+  bottom: var(--space-6);
+}
+.here-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--bg);
+}
+.locate {
+  position: absolute;
+  right: var(--space-3);
+  bottom: 72px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--accent);
+}
+.start-sheet {
+  position: relative;
+  z-index: 3;
+  margin-top: calc(-1 * var(--space-6));
+  padding-top: var(--space-4);
+  border-radius: 20px 20px 0 0;
+  background: var(--bg);
+}
+.greeting {
+  margin: 0 0 var(--space-3);
+  font-size: 24px;
+  font-weight: 700;
+}
+.use-location {
+  margin-top: var(--space-2);
+  min-height: 44px;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+}
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-4);
+  min-height: 44px;
+}
+.list-head h2 {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 600;
+}
+.places {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.places li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.place-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.place-row .what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.place-row .what span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--fill);
+  color: var(--sub);
+}
+.tile[data-icon]:not([data-icon="add"]) {
+  color: var(--on-mode);
+}
+.tile[data-icon="home"] { background: var(--fav-home); }
+.tile[data-icon="uni"] { background: var(--fav-uni); }
+.tile[data-icon="sport"] { background: var(--fav-sport); }
+.tile[data-icon="work"] { background: var(--fav-work); }
+.tile[data-icon="heart"] { background: var(--fav-heart); }
+.tile[data-icon="star"] { background: var(--fav-star); }
+.tile[data-icon="add"] {
+  border: 1px dashed var(--sub);
+  background: none;
+}
+.add-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+.text-field {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.icon-choice,
+.add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.icon-choice {
+  justify-content: flex-start;
+}
+.icon-choice button {
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: none;
+}
+.icon-choice button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+@media (max-width: 720px) {
+  .start-map {
+    height: 230px;
   }
 }

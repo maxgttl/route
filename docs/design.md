@@ -26,6 +26,18 @@
   als blauer Text. Gespeichert wird nur im Browser.
 - Ohne gültiges Cookie steht nur die Code-Eingabe da: Titel, Feld, blauer Knopf "Öffnen".
 
+## Startseite
+
+Solange keine Strecke gewählt ist (Mockups A und B kombiniert):
+
+- Oben eine Karte mit dem eigenen Standort (Punkt im Akzent) und rundem Standort-Knopf; darüber ein
+  Blatt mit runden Ecken: Gruß, "Von" und "Wohin?", Favoriten, Zuletzt.
+- Der Standort wird erst nach einem Tipp erfragt, danach beim Öffnen von selbst. Er wird nie
+  gespeichert. Ist "Von" leer, gilt er.
+- Ein Tipp auf einen Favoriten oder letzten Ort zeigt gleich die Verbindung dorthin; "‹ Start" führt zurück.
+- Favoriten haben eine farbige Kachel mit Icon (`--fav-*`), die einzige Farbe ohne Bedeutung.
+  "Bearbeiten" entfernt, "Favorit hinzufügen" fragt Ort, Name und Symbol.
+
 ## Regeln
 
 - Farbe nur für Bedeutung: Akzent (Blau) für Auswahl und "jetzt", Grün pünktlich, Orange
@@ -44,9 +56,9 @@ Alles rund ums Fahren auf einer Seite ("Tür zu Tür").
 Leitfrage: Was brauche ich in diesem Moment? Jede Ansicht zeigt nur das.
 
 - "Route" hat keinen sichtbaren Titel (nur für Screenreader): Die zwei Felder "Von" und "Bis" sind der
-  Kopf der Seite, wie in Apple Karten, dazwischen der Knopf zum Tauschen. Auf dem Mac nebeneinander
-  (Symbol ⇄), auf dem iPhone untereinander (Symbol ⇅): Die Pfeile zeigen immer auf die Felder. Keine Schnellwahl, kein
-  Beispieltext, kein Hinweis. Nichts wird geladen, bis beide gewählt sind.
+  Kopf der Seite (auf der Startseite im Blatt unter der Karte), wie in Apple Karten, dazwischen der Knopf zum Tauschen. Auf dem Mac nebeneinander
+  (Symbol ⇄), auf dem iPhone untereinander (Symbol ⇅): Die Pfeile zeigen immer auf die Felder. Kein
+  Beispieltext (nur "Wohin?" auf der Startseite). Nichts wird geladen, bis beide gewählt sind.
 - Die Felder sind Boxen mit Rand (`--field-border`: hell grau, dunkel schwarz) auf `--field`, 44 px hoch;
   beim Tippen färbt sich der Rand im Akzent, mit einem zarten Ring darum. Vorn ein kleines Icon wie auf
   der Karte: "Von" ein Ring mit Punkt im Akzent, "Bis" eine Stecknadel in Textfarbe.

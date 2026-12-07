@@ -91,3 +91,15 @@ export const MoonIcon = (p: IconProps) => (
     <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
   </Svg>
 );
+
+const icon = (children: ReactNode) => (p: IconProps) => <Svg {...p}>{children}</Svg>;
+
+export const HomeIcon = icon(<path d="M4 11 12 4.5l8 6.5M6 9.5V19h12V9.5M10 19v-5h4v5" />);
+export const UniIcon = icon(<path d="m2.5 9.5 9.5-4.5 9.5 4.5-9.5 4.5zM6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5M21.5 9.5V15" />);
+export const SportIcon = icon(<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11" />);
+export const WorkIcon = icon(<path d="M4 8h16v11H4zM9 8V5.5h6V8M4 13h16" />);
+export const HeartIcon = icon(<path d="M12 19.5S4 14.7 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3c0 5.4-8 10.2-8 10.2z" />);
+export const StarIcon = icon(<path d="m12 4 2.4 5 5.4.7-4 3.8 1 5.5-4.8-2.7-4.8 2.7 1-5.5-4-3.8 5.4-.7z" />);
+export const ClockIcon = icon(<path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 2" />);
+export const PlusIcon = icon(<path d="M12 6v12M6 12h12" />);
+export const LocateIcon = icon(<path d="M20 4 4 11l7 2 2 7z" />);

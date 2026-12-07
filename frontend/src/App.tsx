@@ -51,7 +51,7 @@ export function App() {
       {/* Beide Ansichten bleiben eingehängt, so wird beim Wechseln nichts neu geladen. */}
       <main className="content">
         <section hidden={page !== "route"}>
-          <TravelView reload={reload} theme={theme} active={page === "route"} />
+          <TravelView demoLocation={status.status === "ready" ? status.data.location : undefined} reload={reload} theme={theme} active={page === "route"} />
         </section>
         <section hidden={page !== "karte"}>
           <MapView theme={theme} active={page === "karte"} reload={reload} />
