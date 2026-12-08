@@ -167,6 +167,11 @@ export function Timeline({ journeys, chosen, onPick, now, best }: TimelineProps)
           <span className="row-head">
             <span className="title">
               <JourneyName journey={journey} />
+              {isLate(journey.delay) && (
+                <span className="late-badge" aria-label={`${journey.delay} Minuten zu spät`}>
+                  +{journey.delay}
+                </span>
+              )}
               {tags.has(journey) && <span className="tag">{tags.get(journey)}</span>}
             </span>
             <span className="row-facts">

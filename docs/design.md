@@ -113,7 +113,8 @@ Leitfrage: Was brauche ich in diesem Moment? Jede Ansicht zeigt nur das.
   - "Alle" vergleicht die durchgehenden Verbindungen mit zu Fuß und Rad. Arten ohne Treffer stehen klein darunter.
   - "Später" blättert stundenweise. Früher als jetzt gibt es nur bei der Zugtafel.
   - Verspätung aus der Echtzeit (Transitous): Ab 3 Minuten stehen die Zeiten rot (im Zeitstrahl, groß
-    oben mit "+4 Min", im Ablauf), sonst "pünktlich" in Grün. Ohne Echtzeit steht nichts dabei.
+    oben mit "+4 Min", im Ablauf), im Zeitstrahl dazu eine kleine volle rote Marke "+4" neben der Linie.
+    Sonst "pünktlich" in Grün. Ohne Echtzeit steht nichts dabei. Nie die ganze Zeile einfärben.
 - Wann: Unter Von und Bis links ein schlichtes "Jetzt ▾" (danach "Ab 07:45", "An morgen 07:45"), schon auf
   der Startseite, damit die erste Suche gleich zur richtigen Zeit läuft; mit Strecke rechts daneben die Reiter.
   Ein Tipp öffnet ein Blatt von unten: Abfahrt/Ankunft als Umschalter, die Uhrzeit groß und dünn
