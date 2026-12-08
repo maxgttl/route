@@ -22,6 +22,10 @@ def _utc(local: datetime) -> str:
     return local.replace(tzinfo=ZONE).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _iso_z(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 def _place(name, lat, lon):
     return {"name": name, "lat": lat, "lon": lon}
 
@@ -83,7 +87,8 @@ class FakeTransitous:
             ]
         depart = datetime.fromisoformat(query["time"]).astimezone(ZONE).replace(tzinfo=None)
         if query.get("transitModes"):
-            board = depart + timedelta(minutes=4)
+            # Mit "arriveBy" ist `time` die Ankunft: Die Bahnen fahren dann vorher.
+            board = depart - timedelta(minutes=60) if query.get("arriveBy") == "true" else depart + timedelta(minutes=4)
             board += timedelta(minutes=(2 - board.minute) % 10)
             train = "RAIL" in query["transitModes"]
             return {"itineraries": [_trip(board + timedelta(minutes=10 * n), train) for n in range(self.trips)], "direct": []}
@@ -208,6 +213,32 @@ class TransitTest(unittest.TestCase):
         adapter.journeys(HOME, HBF, "tram", DAY)
         adapter.journeys(HOME, HBF, "tram", DAY + timedelta(minutes=15))  # nur noch eine Bahn im Vorrat
         self.assertEqual(len(fake.plans()), 2)
+
+    def test_delay_from_realtime(self):
+        fake = FakeTransitous()
+
+        def late(url, headers, body):
+            data = fake(url, headers, body)
+            for trip in data.get("itineraries", []):
+                tram = trip["legs"][1]
+                start = datetime.fromisoformat(tram["startTime"].replace("Z", "+00:00"))
+                end = datetime.fromisoformat(tram["endTime"].replace("Z", "+00:00"))
+                tram.update(realTime=True, scheduledStartTime=_iso_z(start - timedelta(minutes=3)),
+                            scheduledEndTime=_iso_z(end - timedelta(minutes=2)))
+            return data
+
+        first = _adapter(late).journeys(HOME, HBF, "tram", DAY)[0]
+        self.assertEqual((first.delay, first.arrival_delay), (3, 2))
+        self.assertIsNone(_adapter(FakeTransitous()).journeys(HOME, HBF, "tram", DAY)[0].delay)  # ohne Echtzeit
+
+    def test_arrive_by(self):
+        fake = FakeTransitous()
+        by = DAY + timedelta(hours=1)
+        found = _adapter(fake).journeys(HOME, HBF, "tram", by, arrive=True)
+        self.assertEqual(fake.plans()[0]["arriveBy"], "true")
+        self.assertTrue(found and all(j.arrive <= by for j in found))
+        [walk] = _adapter(fake).journeys(HOME, HBF, "walk", by, arrive=True)
+        self.assertEqual(walk.arrive, by)
 
     def test_no_tram(self):
         with self.assertRaisesRegex(JourneyError, "keine Straßenbahn"):

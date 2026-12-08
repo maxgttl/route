@@ -4,6 +4,7 @@ import { clock, countdown, duration } from "../format";
 import { type SimStop, prefersCalm, useJourneySim } from "../simulation";
 import type { Theme } from "../theme";
 import { HaltStrip } from "./HaltStrip";
+import { isLate } from "./trains";
 
 // MapLibre erst laden, wenn die Karte wirklich gezeigt wird.
 const JourneyMap = lazy(() => import("./JourneyMap"));
@@ -147,7 +148,10 @@ export function journeyTags(journeys: Journey[], best?: Journey): Map<Journey, s
  * So sieht man auf einen Blick, wann man jeweils los muss, wo man wartet und wann man ankommt.
  */
 export function Timeline({ journeys, chosen, onPick, now, best }: TimelineProps) {
-  const first = Math.floor(Math.min(now.getTime(), ...journeys.map((j) => time(j.leave))) / STEP) * STEP;
+  // "jetzt" gehört nur auf die Achse, wenn die erste Verbindung bald fährt (nicht bei "morgen 07:45").
+  const earliest = Math.min(...journeys.map((j) => time(j.leave)));
+  const soon = earliest - now.getTime() < 60 * 60_000;
+  const first = Math.floor(Math.min(soon ? now.getTime() : earliest, earliest) / STEP) * STEP;
   const last = Math.ceil(Math.max(...journeys.map((j) => time(j.arrive))) / STEP) * STEP;
   const span = Math.max(last - first, STEP);
   const at = (ms: number) => `${((ms - first) / span) * 100}%`;
@@ -168,7 +172,8 @@ export function Timeline({ journeys, chosen, onPick, now, best }: TimelineProps)
             <span className="row-facts">
               <b>{duration(journey.leave, journey.arrive)}</b>
               <span className="sub">
-                {clock(journey.leave)} – {clock(journey.arrive)}
+                <span data-late={isLate(journey.delay) || undefined}>{clock(journey.leave)}</span> –{" "}
+                <span data-late={isLate(journey.arrival_delay) || undefined}>{clock(journey.arrive)}</span>
               </span>
             </span>
           </span>
@@ -176,12 +181,12 @@ export function Timeline({ journeys, chosen, onPick, now, best }: TimelineProps)
             {journey.legs.map((leg) => (
               <span key={leg.start + leg.mode} data-mode={leg.mode} style={bar(leg.start, leg.end)} />
             ))}
-            <i style={{ left: nowAt }} />
+            {soon && <i style={{ left: nowAt }} />}
           </span>
         </button>
       ))}
       <div className="axis" aria-hidden="true">
-        <span className="now">jetzt</span>
+        {soon ? <span className="now">jetzt</span> : <span>{label(first)}</span>}
         <span>{label(Math.round((first + span / 2) / STEP) * STEP)}</span>
         <span>{label(last)}</span>
       </div>
@@ -215,12 +220,14 @@ export function Trip({ journey, others, now, theme, active, children, head = tru
         {children}
         {head && (
           <div className="now">
-            <span className="big leave">{clock(journey.leave)}</span>
+            <span className="big leave" data-late={isLate(journey.delay) || undefined}>{clock(journey.leave)}</span>
             <span>
               {START_LABEL[journey.legs[0].mode]} · {countdown(journey.leave, now)}
+              <Punctuality minutes={journey.delay} />
               <br />
               <span className="sub">
-                an {clock(journey.arrive)} in {destination} · {journeyFacts(journey)}
+                an <span data-late={isLate(journey.arrival_delay) || undefined}>{clock(journey.arrive)}</span> in {destination} ·{" "}
+                {journeyFacts(journey)}
               </span>
             </span>
           </div>
@@ -228,14 +235,14 @@ export function Trip({ journey, others, now, theme, active, children, head = tru
         <ol className="steps">
           {journey.legs.map((leg, index) => (
             <li key={leg.start + leg.mode} data-mode={leg.mode} aria-current={sim.at?.leg === index ? "step" : undefined}>
-              <time className="sub">{clock(leg.start)}</time>
+              <time className="sub" data-late={isLate(leg.delay) || undefined}>{clock(leg.start)}</time>
               <span>
                 <LegLine leg={leg} current={sim.at?.leg === index ? sim.at.halt : null} />
               </span>
             </li>
           ))}
           <li>
-            <time className="sub">{clock(journey.arrive)}</time>
+            <time className="sub" data-late={isLate(journey.arrival_delay) || undefined}>{clock(journey.arrive)}</time>
             <span>an {destination}</span>
           </li>
         </ol>
@@ -248,5 +255,17 @@ export function Trip({ journey, others, now, theme, active, children, head = tru
       </div>
       <MapPane legs={journey.legs} others={others} theme={theme} active={active} stops={sim.stops} step={sim.step} />
     </div>
+  );
+}
+
+/** Hinter "in 5 Min": "+4 Min" in Rot, "pünktlich" in Grün; ohne Echtzeit nichts. */
+function Punctuality({ minutes }: { minutes: number | null }) {
+  if (minutes === null) return null;
+  if (minutes === 0) return <span className="state" data-status="ok"> · pünktlich</span>;
+  return (
+    <span className="state" data-status={isLate(minutes) ? "late" : "ok"}>
+      {" "}
+      · +{minutes} Min
+    </span>
   );
 }

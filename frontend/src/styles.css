@@ -430,8 +430,9 @@ code {
   color: var(--ok);
 }
 
-.state[data-status="late"] {
-  color: var(--warn);
+.state[data-status="late"],
+[data-late] {
+  color: var(--bad);
 }
 
 .state[data-status="cancelled"] {
@@ -782,6 +783,145 @@ code {
 /* Tür zu Tür: die Zeit zum Losgehen groß im Akzent */
 .journey .now .leave {
   color: var(--accent);
+}
+
+.journey .now .leave[data-late] {
+  color: var(--bad);
+}
+
+/* Wann: unscheinbar links über den Reitern, öffnet das Blatt */
+.when-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Eigene Uhrzeit: Blatt von unten (auf dem Mac in der Mitte unten, schmal) */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.35);
+  animation: fade-in 0.15s ease-out;
+}
+
+.time-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(100%, 420px);
+  padding: var(--space-2) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  border-radius: 14px 14px 0 0;
+  background: var(--bg);
+  outline: none;
+  animation: sheet-up 0.2s ease-out;
+}
+
+.time-sheet .grabber {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.segments.wide {
+  display: flex;
+}
+
+.segments.wide button {
+  flex: 1;
+  justify-content: center;
+  padding: 7px 12px;
+}
+
+/* Die Uhrzeit groß und dünn; ein Tipp öffnet auf dem iPhone das Rad */
+.big-time {
+  align-self: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 56px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -2px;
+  text-align: center;
+}
+
+.big-time::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.days {
+  display: flex;
+  justify-content: space-between;
+}
+
+.days button,
+.days .other-day {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.days [aria-pressed="true"],
+.days [data-on] {
+  border-bottom-color: var(--text);
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Das Datumsfeld liegt unsichtbar über dem Winkel: ein Tipp öffnet den Kalender */
+.days .other-day input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.time-sheet .done {
+  width: 100%;
+  height: 48px;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-backdrop,
+  .time-sheet {
+    animation: none;
+  }
 }
 
 /* "Alle": jeder Weg eine Zeile auf derselben Zeitachse */

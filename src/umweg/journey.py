@@ -69,10 +69,26 @@ class Leg:
     line: str = ""  # bei Bus und Bahn, z. B. "1" oder "RE 4"
     halts: tuple[Halt, ...] = ()  # bei Bus und Bahn: Einstieg, Halte dazwischen, Ausstieg
     direction: str = ""  # bei Bus und Bahn: Richtung
+    # Bei Bus und Bahn mit Echtzeit: die Zeiten laut Fahrplan; ohne Echtzeit None
+    planned_start: datetime | None = None
+    planned_end: datetime | None = None
 
     @property
     def minutes(self) -> int:
         return round((self.end - self.start).total_seconds() / 60)
+
+    @property
+    def delay(self) -> int | None:
+        """Verspätung bei der Abfahrt in Minuten (nie negativ); None ohne Echtzeit."""
+        return _late(self.start, self.planned_start)
+
+    @property
+    def arrival_delay(self) -> int | None:
+        return _late(self.end, self.planned_end)
+
+
+def _late(actual: datetime, planned: datetime | None) -> int | None:
+    return None if planned is None else max(0, round((actual - planned).total_seconds() / 60))
 
 
 @dataclass(frozen=True)
@@ -94,14 +110,31 @@ class Journey:
     def transfers(self) -> int:
         return max(sum(1 for leg in self.legs if leg.line) - 1, 0)
 
+    @property
+    def rides(self) -> list[Leg]:
+        return [leg for leg in self.legs if leg.line]
+
+    @property
+    def delay(self) -> int | None:
+        """Verspätung der ersten Fahrt (davon hängt ab, wann man los muss); None ohne Echtzeit."""
+        return self.rides[0].delay if self.rides else None
+
+    @property
+    def arrival_delay(self) -> int | None:
+        return self.rides[-1].arrival_delay if self.rides else None
+
 
 class JourneyPort(Protocol):
     def search(self, text: str, near: Location) -> list[Place]:
         """Orte, die zu `text` passen, die in der Nähe von `near` zuerst."""
         ...
 
-    def journeys(self, origin: Place, destination: Place, mode: str, depart: datetime) -> list[Journey]:
-        """Die nächsten Verbindungen ab `depart`; `mode` aus `MODES`, "all" oder `TRAIN`."""
+    def journeys(self, origin: Place, destination: Place, mode: str, depart: datetime,
+                 arrive: bool = False) -> list[Journey]:
+        """Die nächsten Verbindungen ab `depart`; `mode` aus `MODES`, "all" oder `TRAIN`.
+
+        Mit `arrive` ist `depart` die gewünschte Ankunft: die letzten Verbindungen, die bis dahin ankommen.
+        """
         ...
 
 
@@ -124,11 +157,22 @@ def fitting_modes(origin: Place, destination: Place) -> tuple[str, ...]:
     return tuple(mode for mode in MODES if km <= REACH_KM[mode])
 
 
-def best(journeys: list[Journey], now: datetime) -> Journey | None:
-    """Vorschlag: früheste Ankunft; bei Gleichstand spätestes Losgehen (weniger Warten)."""
+def best(journeys: list[Journey], now: datetime, arrive: bool = False) -> Journey | None:
+    """Vorschlag: früheste Ankunft; bei Gleichstand spätestes Losgehen (weniger Warten).
+
+    Mit gewünschter Ankunft (`arrive`) umgekehrt: spätestes Losgehen, bei Gleichstand früher da.
+    """
     now = now.replace(second=0, microsecond=0)  # wer um 20:30:40 schaut, schafft "los um 20:30" noch
     reachable = [journey for journey in journeys if journey.leave >= now]
+    if arrive:
+        return max(reachable, key=lambda j: (j.leave, -j.arrive.timestamp()), default=None)
     return min(reachable, key=lambda j: (j.arrive, -j.leave.timestamp()), default=None)
+
+
+def latest_arriving(journeys: list[Journey], by: datetime, count: int = 4) -> list[Journey]:
+    """Die letzten `count` Verbindungen, die bis `by` ankommen, früheste zuerst."""
+    fitting = sorted((j for j in journeys if j.arrive <= by), key=lambda j: (j.leave, j.arrive))
+    return fitting[-count:]
 
 
 def _category(line: str) -> str:

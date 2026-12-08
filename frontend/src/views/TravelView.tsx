@@ -12,10 +12,12 @@ import { type Position, originFor } from "../start";
 import { useLocation } from "../useLocation";
 import { useJourneySim } from "../simulation";
 import { Loading, Problem, Section } from "../components/ui";
-import { ChevronIcon, ChevronLeftIcon, HomeIcon, LocateIcon, MapIcon, PinIcon, StartIcon, SwapIcon } from "../components/icons";
+import { ChevronDownIcon, ChevronIcon, ChevronLeftIcon, HomeIcon, LocateIcon, MapIcon, PinIcon, StartIcon, SwapIcon } from "../components/icons";
 import { clock, countdown, duration } from "../format";
 import type { Theme } from "../theme";
 import { useApi, useNow, useSticky } from "../useApi";
+import { TimeSheet } from "../components/TimeSheet";
+import { type When, NOW, whenLabel } from "../when";
 
 const StartMap = lazy(() => import("../components/StartMap"));
 
@@ -66,6 +68,15 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
   // Stunden nach (bei der Zugtafel auch vor) jetzt
   const [shift, setShift] = useState(0);
   const [allDepartures, setAllDepartures] = useState(false);
+  // Eigene Uhrzeit (Abfahrt oder Ankunft); bleibt beim Wechsel der Strecke, "‹ Start" setzt sie zurück
+  const [when, setWhenState] = useState<When>(NOW);
+  const [picking, setPicking] = useState(false);
+  const setWhen = (next: When) => {
+    setWhenState(next);
+    setShift(0);
+    setPicking(false);
+  };
+  const live = shift === 0 && when.at === null;
   const setRoute = (next: JourneyRoute | null) => {
     setRouteState(next);
     setTabState(null);
@@ -95,13 +106,13 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
   const modes = info?.modes ?? [];
   const shown: JourneyMode | null = tab ?? (info ? (modes.includes("train") ? "train" : "all") : null);
   const train = shown === "train" && info?.stations ? info.stations : null;
-  const loadKey = `${key}|${shown}|${shift}|${allDepartures}`;
+  const loadKey = `${key}|${shown}|${shift}|${allDepartures}|${when.at}|${when.arrive}`;
   const result = useSticky(
     useApi<TrainsResponse | JourneysResponse>(
       (signal) =>
         train
-          ? loadTrains(signal, train.from, allDepartures ? null : train.to, shift)
-          : loadJourneys(signal, route!, shown as Exclude<JourneyMode, "train">, shift),
+          ? loadTrains(signal, train.from, allDepartures ? null : train.to, shift, when)
+          : loadJourneys(signal, route!, shown as Exclude<JourneyMode, "train">, shift, when),
       `${reload}|${tick}|${loadKey}`,
       info !== null && shown !== null,
     ),
@@ -136,6 +147,7 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
   const back = () => {
     setDraft({ from: null, to: null });
     setRoute(null);
+    setWhenState(NOW);
   };
   const point = (place: JourneyPlace | null): [number, number] | null => (place ? [place.longitude, place.latitude] : null);
   // Tauschen geht auch, wenn erst ein Feld gewählt ist.
@@ -176,18 +188,25 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
         <PlaceField label="Bis" here={here} placeholder={route ? undefined : "Wohin?"} icon={<PinIcon size={18} tone="end" />} value={to} saved={saved} onSaved={setSaved} onSelect={(place) => choose("to", place)} />
       </div>
 
-      {/* Wie du fährst: nur die Reiter, die zur Strecke passen */}
-      {modes.length > 1 && (
+      {/* Wann, und wie du fährst: nur die Reiter, die zur Strecke passen */}
+      {route && (
         <div className="travel-bar">
-          <div className="segments" role="group" aria-label="Wie du fährst">
-            {modes.map((mode) => (
-              <button key={mode} aria-pressed={mode === shown} onClick={() => setTab(mode)}>
-                {MODE_LABEL[mode]}
-              </button>
-            ))}
-          </div>
+          <button className="when-button" onClick={() => setPicking(true)} aria-haspopup="dialog">
+            {whenLabel(when, new Date())}
+            <ChevronDownIcon size={12} />
+          </button>
+          {modes.length > 1 && (
+            <div className="segments" role="group" aria-label="Wie du fährst">
+              {modes.map((mode) => (
+                <button key={mode} aria-pressed={mode === shown} onClick={() => setTab(mode)}>
+                  {MODE_LABEL[mode]}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
+      {picking && <TimeSheet when={when} now={new Date()} onDone={setWhen} onClose={() => setPicking(false)} />}
 
       {!route && routeHint(draft) && <p className="sub">{routeHint(draft)}</p>}
       {!route && !draft.from && draft.to && !here && <p className="sub">Wähle noch, von wo du losfährst.</p>}
@@ -217,6 +236,8 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
             active={active}
             shift={shift}
             onShift={setShift}
+            live={live}
+            when={when}
             allDepartures={allDepartures}
             onAllDepartures={setAllDepartures}
           />
@@ -226,6 +247,7 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
             mode={shown!}
             shift={shift}
             onShift={setShift}
+            base={when.at ? whenLabel(when, new Date()) : "Jetzt"}
             theme={theme}
             active={active}
           />
@@ -290,7 +312,8 @@ function PlaceField({ label, here, placeholder, icon, value, saved, onSaved, onS
   );
 }
 
-function Pager({ shift, onShift, earliest }: { shift: number; onShift: (shift: number) => void; earliest: number }) {
+/** `base`: wohin "zurück" blättert, "Jetzt" oder die eigene Uhrzeit ("Ab 07:45") */
+function Pager({ shift, onShift, earliest, base = "Jetzt" }: { shift: number; onShift: (shift: number) => void; earliest: number; base?: string }) {
   return (
     <div className="pager">
       {earliest < 0 && (
@@ -301,7 +324,7 @@ function Pager({ shift, onShift, earliest }: { shift: number; onShift: (shift: n
       )}
       {shift !== 0 && (
         <button className="pill-button" onClick={() => onShift(0)}>
-          Jetzt
+          {base}
         </button>
       )}
       <button className="pill-button" onClick={() => onShift(shift + 1)} disabled={shift >= LATEST}>
@@ -317,12 +340,13 @@ type JourneysProps = {
   mode: JourneyMode;
   shift: number;
   onShift: (shift: number) => void;
+  base: string;
   theme: Theme;
   active: boolean;
 };
 
 /** Tür zu Tür: Zeitstrahl der Verbindungen, die gewählte mit Ablauf und Karte. */
-function Journeys({ data, mode, shift, onShift, theme, active }: JourneysProps) {
+function Journeys({ data, mode, shift, onShift, base, theme, active }: JourneysProps) {
   const now = useNow();
   const [picked, setPicked] = useState<string | null>(null);
   const id = (journey: Journey) => `${journey.mode}|${journey.leave}|${journeyTitle(journey)}`;
@@ -343,7 +367,7 @@ function Journeys({ data, mode, shift, onShift, theme, active }: JourneysProps) 
       <Section
         title={mode === "all" ? "Alle Verbindungen" : MODE_LABEL[mode]}
         className="journey"
-        actions={many ? <Pager shift={shift} onShift={onShift} earliest={0} /> : undefined}
+        actions={many ? <Pager shift={shift} onShift={onShift} earliest={0} base={base} /> : undefined}
       >
         {chosen ? (
           <Trip journey={chosen} others={others} now={now} theme={theme} active={active}>
@@ -392,16 +416,19 @@ type TrainsProps = {
   active: boolean;
   shift: number;
   onShift: (shift: number) => void;
+  /** Ab jetzt (nicht geblättert, keine eigene Uhrzeit) */
+  live: boolean;
+  when: When;
   allDepartures: boolean;
   onAllDepartures: (all: boolean) => void;
 };
 
 /** Zug (DB-Tafel): der nächste groß, darunter die Tafel zum Blättern. */
-function TrainBoard({ data, route, theme, active, shift, onShift, allDepartures, onAllDepartures }: TrainsProps) {
+function TrainBoard({ data, route, theme, active, shift, onShift, live, when, allDepartures, onAllDepartures }: TrainsProps) {
   const now = useNow();
   // Ab jetzt verschwinden abgefahrene Züge sofort; beim Blättern bleibt die Tafel, wie sie kam.
-  const connections = shift === 0 ? stillWaiting(data.connections, now) : data.connections;
-  const next = shift === 0 ? connections.find((connection) => !connection.cancelled) : undefined;
+  const connections = live ? stillWaiting(data.connections, now) : data.connections;
+  const next = live ? connections.find((connection) => !connection.cancelled) : undefined;
   // Oben steht der nächste Zug oder der, den man in der Tafel antippt.
   const [picked, setPicked] = useState<string | null>(null);
   const shown = connections.find((connection) => connection.id === picked) ?? next;
@@ -411,10 +438,12 @@ function TrainBoard({ data, route, theme, active, shift, onShift, allDepartures,
       <button className="pill-button" aria-pressed={allDepartures} onClick={() => onAllDepartures(!allDepartures)}>
         Alle Abfahrten
       </button>
-      <Pager shift={shift} onShift={onShift} earliest={EARLIEST} />
+      <Pager shift={shift} onShift={onShift} earliest={EARLIEST} base={when.at ? whenLabel(when, now) : "Jetzt"} />
     </>
   );
-  const title = shift === 0 ? (target ? "Verbindungen ab jetzt" : "Abfahrten ab jetzt") : `Ab ${clock(data.start)}`;
+  const title = live
+    ? target ? "Verbindungen ab jetzt" : "Abfahrten ab jetzt"
+    : when.arrive && when.at && shift === 0 && target ? `Ankunft bis ${when.at.slice(11)}` : `Ab ${clock(data.start)}`;
 
   return (
     <>
@@ -569,6 +598,9 @@ function boardLeg(connection: Connection, from: string, to: string): JourneyLeg 
       time: index === 0 ? departure : index === last ? arrival : null,
     })),
     path: [],
+    // Die Tafel zeigt die Verspätung schon selbst
+    delay: null,
+    arrival_delay: null,
   };
 }
 

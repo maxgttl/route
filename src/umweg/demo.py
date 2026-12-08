@@ -4,7 +4,7 @@ import math
 from datetime import datetime, timedelta
 
 from umweg.config import Location
-from umweg.journey import MODES, TRAIN, Halt, Journey, JourneyError, Leg, distance_km
+from umweg.journey import MODES, TRAIN, Halt, Journey, JourneyError, Leg, distance_km, latest_arriving
 from umweg.journey import Place as JourneyPlace
 from umweg.trains import Connection, Station, TrainError, upcoming
 from umweg.transit import Line, Network, Point, Stop
@@ -165,12 +165,18 @@ class DemoJourneys:
         found = [p for p in self.places if all(word in p.name.casefold() for word in words)]
         return sorted(found, key=lambda p: distance_km(p, near))
 
-    def journeys(self, origin: JourneyPlace, destination: JourneyPlace, mode: str, depart: datetime) -> list[Journey]:
+    def journeys(self, origin: JourneyPlace, destination: JourneyPlace, mode: str, depart: datetime,
+                 arrive: bool = False) -> list[Journey]:
         if mode not in (*MODES, "all", TRAIN):
             raise JourneyError(f"Unbekannte Art: {mode}")
         depart = depart.replace(second=0, microsecond=0)
         if mode in ("walk", "bike"):
-            return [Journey(mode, (self._direct(origin, destination, mode, depart),))]
+            leg = self._direct(origin, destination, mode, depart)
+            if arrive:
+                leg = self._direct(origin, destination, mode, depart - (leg.end - leg.start))
+            return [Journey(mode, (leg,))]
+        if arrive and mode != TRAIN:
+            return self._arriving(origin, destination, mode, depart)
         if mode == TRAIN:
             return self._board_trains(origin, destination, depart)
         if mode == "tram" and not (self._in_city(origin) and self._in_city(destination)):
@@ -188,6 +194,20 @@ class DemoJourneys:
                 break
             start = rides[0].start + timedelta(minutes=1)
         return sorted(found.values(), key=lambda j: j.leave)
+
+    def _arriving(self, origin: JourneyPlace, destination: JourneyPlace, mode: str, by: datetime) -> list[Journey]:
+        """Ankunft bis `by`: von früher an alle Verbindungen sammeln, dann die letzten passenden."""
+        longest = max(j.arrive - j.leave for j in self.journeys(origin, destination, mode, by))
+        start, seen = by - longest - timedelta(hours=1), {}
+        while start <= by:
+            batch = self.journeys(origin, destination, mode, start)
+            for journey in batch:
+                seen.setdefault((journey.leave, journey.arrive), journey)
+            start = max(j.leave for j in batch) + timedelta(minutes=1)
+        found = latest_arriving(list(seen.values()), by)
+        if not found:
+            raise JourneyError(f"Nichts kommt bis {by:%H:%M} in {destination.name} an")
+        return found
 
     # --- Bausteine -----------------------------------------------------------------------
 
@@ -242,13 +262,18 @@ class DemoJourneys:
         positions = list(line.path)
         a, b = positions.index(stops[0].position), positions.index(stops[-1].position)
         path = positions[a : b + 1] if a < b else list(reversed(positions[b : a + 1]))
-        board = ready + timedelta(minutes=(2 - ready.minute) % 10)  # alle 10 Minuten, …:02, …:12 …
+        planned = ready + timedelta(minutes=(2 - ready.minute) % 10)  # alle 10 Minuten, …:02, …:12 …
+        # Erfundene Echtzeit: die Bahn um …:12 ist 4 Minuten zu spät, die um …:42 hat keine Echtzeit.
+        live = planned.minute != 42
+        board = planned + timedelta(minutes=4 if planned.minute == 12 else 0)
+        minutes = timedelta(minutes=2 * (len(stops) - 1))
         names = [self._stop_place(stop).name for stop in stops]
         terminus = self._stop_place(self.network.stop(line.stops[-1] if i < j else line.stops[0])).name
-        return Leg("tram", board, board + timedelta(minutes=2 * (len(stops) - 1)), names[0], names[-1],
+        return Leg("tram", board, board + minutes, names[0], names[-1],
                    tuple(path), line=line.name, direction=terminus,
                    halts=tuple(Halt(name, stop.position, board + timedelta(minutes=2 * index))
-                               for index, (name, stop) in enumerate(zip(names, stops))))
+                               for index, (name, stop) in enumerate(zip(names, stops))),
+                   planned_start=planned if live else None, planned_end=planned + minutes if live else None)
 
     def _train(self, a: JourneyPlace, b: JourneyPlace, ready: datetime) -> Leg:
         board = ready.replace(minute=0)

@@ -1,4 +1,6 @@
-// Beschreibt das JSON der API (siehe src/route/api.py).
+// Beschreibt das JSON der API (siehe src/umweg/api.py).
+import { type When, NOW, apiTime } from "./when";
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -109,10 +111,22 @@ export type JourneyLeg = {
   direction: string;
   /** Bei Bus und Bahn: Einstieg, Halte dazwischen, Ausstieg */
   halts: Halt[];
+  /** Verspätung in Minuten; null = keine Echtzeit (oder zu Fuß) */
+  delay: number | null;
+  arrival_delay: number | null;
   path: LonLat[];
 };
 
-export type Journey = { mode: JourneyMode; leave: string; arrive: string; transfers: number; legs: JourneyLeg[] };
+export type Journey = {
+  mode: JourneyMode;
+  leave: string;
+  arrive: string;
+  transfers: number;
+  /** Verspätung der ersten bzw. Ankunft der letzten Fahrt in Minuten; null = keine Echtzeit */
+  delay: number | null;
+  arrival_delay: number | null;
+  legs: JourneyLeg[];
+};
 
 export type JourneysResponse = {
   origin: JourneyPlace | null;
@@ -135,8 +149,8 @@ export type JourneyRoute = { from: JourneyPlace; to: JourneyPlace };
 const body = (route: JourneyRoute) => ({ origin: route.from, destination: route.to });
 
 /** Ohne `mode` nur Orte und passende Reiter (ohne Anfrage an Transitous). */
-export const loadJourneys = (signal: AbortSignal, route: JourneyRoute, mode?: Exclude<JourneyMode, "train">, shift = 0) =>
-  post<JourneysResponse>("/api/journeys", { ...body(route), mode, shift }, signal);
+export const loadJourneys = (signal: AbortSignal, route: JourneyRoute, mode?: Exclude<JourneyMode, "train">, shift = 0, when: When = NOW) =>
+  post<JourneysResponse>("/api/journeys", { ...body(route), mode, shift, when: apiTime(when), arrive: when.arrive }, signal);
 
 /** Ein Zug der DB-Tafel mit Halten, Zeiten und Strecke von Transitous (eine Verbindung oder `error`). */
 export const loadTrainHalts = (signal: AbortSignal, route: JourneyRoute, connection: Connection) =>
@@ -165,12 +179,15 @@ export type TrainsResponse = {
 };
 
 /** Eine eigene Suche: Abfahrten ab `origin`, mit `destination` nur Züge dorthin; `shift` blättert stundenweise. */
-export function loadTrains(signal: AbortSignal, origin: Station, destination: Station | null, shift = 0) {
+export function loadTrains(signal: AbortSignal, origin: Station, destination: Station | null, shift = 0, when: When = NOW) {
   const params = new URLSearchParams({ from: origin.eva, from_name: origin.name });
   if (destination) {
     params.set("to", destination.eva);
     params.set("to_name", destination.name);
   }
   if (shift) params.set("shift", String(shift));
+  const at = apiTime(when);
+  if (at) params.set("when", at);
+  if (at && when.arrive) params.set("arrive", "true");
   return get<TrainsResponse>(`/api/trains?${params}`, signal);
 }

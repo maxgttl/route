@@ -62,8 +62,8 @@ Textfarbe, Ecken 4 px, der Hauptknopf voll in Textfarbe. Farbe bleibt für Bedeu
 
 ## Regeln
 
-- Farbe nur für Bedeutung: Akzent (Blau) für Auswahl und "jetzt", Grün pünktlich, Orange
-  Verspätung, Rot Ausfall.
+- Farbe nur für Bedeutung: Akzent (Blau) für Auswahl und "jetzt", Grün pünktlich, Rot
+  Verspätung (ab 3 Minuten) und Ausfall.
 - Echte Icons (Linien, 1.6px) statt Zeichen. Runde Knöpfe 32px auf dem Mac, Tippflächen auf
   dem iPhone mindestens 44px.
 - Text hält 4.5:1 Kontrast, in beiden Modi.
@@ -112,6 +112,14 @@ Leitfrage: Was brauche ich in diesem Moment? Jede Ansicht zeigt nur das.
       ist eine andere Verbindung kürzer unterwegs, trägt sie "Kürzeste Fahrt".
   - "Alle" vergleicht die durchgehenden Verbindungen mit zu Fuß und Rad. Arten ohne Treffer stehen klein darunter.
   - "Später" blättert stundenweise. Früher als jetzt gibt es nur bei der Zugtafel.
+  - Verspätung aus der Echtzeit (Transitous): Ab 3 Minuten stehen die Zeiten rot (im Zeitstrahl, groß
+    oben mit "+4 Min", im Ablauf), sonst "pünktlich" in Grün. Ohne Echtzeit steht nichts dabei.
+- Wann: Über den Reitern links ein schlichtes "Jetzt ▾" (danach "Ab 07:45", "An morgen 07:45").
+  Ein Tipp öffnet ein Blatt von unten: Abfahrt/Ankunft als Umschalter, die Uhrzeit groß und dünn
+  (`<input type="time">`, auf dem iPhone das Rad des Systems), die Tage als Textzeile (Jetzt, Heute,
+  Morgen, zwei Wochentage, ›  für jeden anderen Tag) und "Fertig". Bei Ankunft zeigt umweg die letzten
+  Verbindungen, die bis dahin ankommen; die Zugtafel beginnt dann zwei Stunden früher. "‹ Start" setzt
+  die Zeit auf jetzt zurück.
 - Zug (DB-Tafel): der nächste Zug groß, darunter seine Halte als Achse, darunter die Tafel.
   - Ein Zug der Tafel lässt sich antippen (Zeile mit kleinem Winkel rechts, beim Überfahren hinterlegt):
     Er steht dann oben ("Zug um 12:12"), seine Zeile in der Tafel ist hinterlegt und im Akzent.
@@ -124,7 +132,7 @@ Leitfrage: Was brauche ich in diesem Moment? Jede Ansicht zeigt nur das.
   - Der runde Knopf "Karte und genaue Zeiten" (mit Kartensymbol, unter der Achse) holt denselben Zug einmal bei Transitous: dann jeder Halt mit Uhrzeit und
     die Karte. Findet Transitous den Zug nicht, bleiben die Halte aus der Tafel mit einem kurzen Hinweis.
   - "Alle Abfahrten" zeigt alle Züge ab dem Startbahnhof.
-  - Zeit, Linie, Gleis, Ankunft und Status. Ab 5 Minuten Verspätung orange, Ausfälle rot und durchgestrichen.
+  - Zeit, Linie, Gleis, Ankunft und Status. Ab 3 Minuten Verspätung rot, Ausfälle rot und durchgestrichen.
   - Die Tafel beginnt "ab jetzt"; Früher, Jetzt und Später blättern stundenweise. Abgefahrene Züge sind
     blass, der Countdown erscheint nur für die nächste Stunde.
 - Linien in der Tafel als kleine Pille: Fernverkehr gefüllt, Nahverkehr mit Rand.

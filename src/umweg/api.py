@@ -4,10 +4,12 @@ Endpunkte (alle nur lesend, bis auf die Anmeldung wird nichts verändert):
   POST /api/login          {"code": …} Zugangscode prüfen, setzt ein Cookie
   GET  /api/status         zeigt, ob erfundene Demo-Daten laufen
   POST /api/journey/places Orte für Von und Bis: {"q": …, "near": Ort?}
-  POST /api/journeys       Verbindungen: {"origin": Ort, "destination": Ort, "mode"?, "shift"?};
+  POST /api/journeys       Verbindungen: {"origin": Ort, "destination": Ort, "mode"?, "shift"?,
+                           "when"? (Ortszeit), "arrive"? (when ist die gewünschte Ankunft)};
                            ohne mode nur die passenden Reiter;
                            mode "train" mit line, at, actual: Halte eines Zuges der DB-Tafel
-  GET  /api/trains         Zugtafel der DB (?from=&from_name=&to=&to_name=; ?shift= Stunden früher/später)
+  GET  /api/trains         Zugtafel der DB (?from=&from_name=&to=&to_name=; ?shift= Stunden früher/später;
+                           ?when= eigene Uhrzeit, ?arrive=true: nur Züge, die bis dahin ankommen)
   GET  /api/map            Liniennetz: Mitte, Haltestellen und Linien
 
 Der Server merkt sich nichts über Nutzer: Der Browser schickt jeden Ort vollständig mit.
@@ -47,6 +49,10 @@ HOST = "127.0.0.1"
 PORT = 8766
 # So viele Stunden darf die Zugtafel zurück bzw. voraus blättern.
 SHIFT_LIMIT = (6, 24)
+# So weit voraus lässt sich eine eigene Uhrzeit wählen
+AHEAD_DAYS = 60
+# Zugtafel bei gewünschter Ankunft: beginnt so viel früher
+ARRIVE_BOARD = timedelta(hours=2)
 # Ergebnis von `npm run build`
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 # Ohne "Zuhause" sucht die Ortssuche rund um die Mitte Deutschlands.
@@ -142,8 +148,12 @@ def journey_json(journey: Journey) -> dict:
         "leave": journey.leave.isoformat(),
         "arrive": journey.arrive.isoformat(),
         "transfers": journey.transfers,
+        # Minuten; None, wenn es keine Echtzeit gibt
+        "delay": journey.delay,
+        "arrival_delay": journey.arrival_delay,
         "legs": [
             {"mode": leg.mode, "start": leg.start.isoformat(), "end": leg.end.isoformat(), "minutes": leg.minutes,
+             "delay": leg.delay, "arrival_delay": leg.arrival_delay,
              "from": leg.origin, "to": leg.destination, "line": leg.line, "direction": leg.direction,
              "halts": [{"name": halt.name, "position": [halt.position[1], halt.position[0]], "time": _iso(halt.time)}
                        for halt in leg.halts],
@@ -198,6 +208,9 @@ class JourneysBody(BaseModel):
     destination: PlaceBody
     mode: Literal["all", "tram", "walk", "bike", "train"] | None = None
     shift: int = Field(0, ge=0, le=SHIFT_LIMIT[1])
+    # Eigene Uhrzeit statt jetzt; mit `arrive` ist es die gewünschte Ankunft
+    when: datetime | None = None
+    arrive: bool = False
     line: str = Field("", max_length=20)
     at: datetime | None = None
     actual: datetime | None = None
@@ -292,6 +305,16 @@ def create_app(sources: Sources | None = None) -> FastAPI:
             db_stations[place.name] = next((s for s in matches if s.name.casefold() == wanted), None)
         return db_stations[place.name]
 
+    def chosen_time(when: datetime | None) -> datetime:
+        """Die gewählte Zeit (in Ortszeit, ohne Zone), sonst jetzt; nie weiter als `AHEAD_DAYS` voraus."""
+        now = sources.now()
+        if when is None:
+            return now
+        when = _naive(when)
+        if not now - timedelta(days=1) <= when <= now + timedelta(days=AHEAD_DAYS):
+            raise HTTPException(status_code=422, detail=f"Die Uhrzeit muss zwischen gestern und {AHEAD_DAYS} Tagen voraus liegen")
+        return when
+
     @app.post("/api/journey/places")
     def journey_places(body: SearchBody, response: Response) -> dict:
         response.headers["Cache-Control"] = "no-store"
@@ -331,19 +354,19 @@ def create_app(sources: Sources | None = None) -> FastAPI:
             return {**result, **train_halts(origin, destination, body.line, body.at, body.actual)}
 
         # "Alle": durchgehende Verbindungen und, wo es passt, zu Fuß und Rad zum Vergleich.
-        depart = sources.now() + timedelta(hours=shift)
+        depart = chosen_time(body.when) + timedelta(hours=shift)
         found: list[Journey] = []
         errors: list[str] = []
         for kind in (["all", *(m for m in ("walk", "bike") if m in fitting)] if mode == "all" else [mode]):
             try:
-                found += sources.journeys.journeys(origin, destination, kind, depart)
+                found += sources.journeys.journeys(origin, destination, kind, depart, body.arrive)
             except JourneyError as error:
                 if mode == "all":
                     result["missing"].append({"mode": kind, "reason": str(error)})
                 errors.append(str(error))
         if not found:
             return {**result, "missing": [], "error": errors[0] if errors else "Keine Verbindung gefunden"}
-        suggestion = best(found, sources.now())
+        suggestion = best(found, sources.now(), body.arrive)
         result.update(journeys=[journey_json(j) for j in found],
                       best=found.index(suggestion) if suggestion else None)
         return result
@@ -371,11 +394,16 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         target_eva: str | None = Query(None, alias="to", pattern=r"^\d{1,10}$"),
         target_name: str = Query("", alias="to_name", max_length=80),
         shift: int = Query(0, ge=-SHIFT_LIMIT[0], le=SHIFT_LIMIT[1]),
+        when: datetime | None = Query(None),
+        arrive: bool = Query(False),
     ) -> dict:
         # Die Tafel darf der Browser eine Minute wiederverwenden; "private": kein Zwischenspeicher für alle.
         response.headers["Cache-Control"] = "private, max-age=60"
-        # "Früher" und "Später": die Tafel beginnt `shift` Stunden vor oder nach jetzt.
-        start = sources.now() + timedelta(hours=shift)
+        # "Früher" und "Später": die Tafel beginnt `shift` Stunden vor oder nach jetzt (bzw. der gewählten Zeit).
+        # Bei gewünschter Ankunft beginnt sie früher und zeigt nur Züge, die bis dahin ankommen.
+        chosen = chosen_time(when)
+        arrive = arrive and when is not None and target_eva is not None
+        start = (chosen - ARRIVE_BOARD if arrive else chosen) + timedelta(hours=shift)
         origin = Station(origin_eva, origin_name or origin_eva)
         destination = Station(target_eva, target_name or target_eva) if target_eva else None
         result: dict = {"origin": station_json(origin), "destination": station_json(destination),
@@ -388,6 +416,8 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         except TrainError as error:
             # Kein HTTP-Fehler: Die Oberfläche zeigt den Grund in der Karte.
             return {**result, "error": str(error)}
+        if arrive:
+            found = [c for c in found if (c.arrival_actual or c.arrival) and (c.arrival_actual or c.arrival) <= chosen]
         return {**result, "connections": [connection_json(c) for c in found]}
 
     @app.get("/api/map")

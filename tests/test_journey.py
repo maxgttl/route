@@ -1,6 +1,7 @@
 """Von Ort zu Ort: Kern, Demo-Adapter und /api/journeys, ohne Netzwerk."""
 
 import unittest
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
@@ -8,7 +9,7 @@ from fastapi.testclient import TestClient
 from umweg.api import Sources, create_app
 from umweg.config import Location
 from umweg.demo import DEMO_DOORSTEP, DemoJourneys, DemoTrains
-from umweg.journey import Halt, Journey, JourneyError, Leg, Place, best, distance_km, fitting_modes, same_train
+from umweg.journey import Halt, Journey, JourneyError, Leg, Place, best, distance_km, fitting_modes, latest_arriving, same_train
 from umweg.trains import Station
 
 NOW = datetime(2030, 3, 5, 7, 30)
@@ -52,6 +53,24 @@ class CoreTest(unittest.TestCase):
     def test_seconds_do_not_make_it_unreachable(self):
         now = _journey(30, 50)
         self.assertIs(best([now], NOW.replace(second=40)), now)
+
+    def test_best_when_arriving_is_latest_leave(self):
+        early, late = _journey(35, 60), _journey(45, 62)
+        self.assertIs(best([early, late], NOW, arrive=True), late)
+
+    def test_latest_arriving(self):
+        start = NOW.replace(minute=0)
+        journeys = [_journey(m, m + 20) for m in (30, 40, 50, 60, 70, 80)]  # an nach 50 … 100 Minuten
+        found = latest_arriving(journeys, start + timedelta(minutes=95), 2)
+        self.assertEqual([(j.arrive - start) // timedelta(minutes=1) for j in found], [80, 90])
+
+    def test_delay_from_planned_times(self):
+        leg = _journey(30, 50).legs[0]
+        live = replace(leg, planned_start=leg.start - timedelta(minutes=4), planned_end=leg.end - timedelta(minutes=3))
+        self.assertEqual((leg.delay, live.delay, live.arrival_delay), (None, 4, 3))
+        self.assertEqual(Journey("tram", (live,)).delay, 4)
+        early = replace(leg, planned_start=leg.start + timedelta(minutes=1))
+        self.assertEqual(early.delay, 0)  # zu früh zählt nicht als Verspätung
 
     def test_transfers(self):
         two = Journey("all", (_journey(30, 40).legs[0], _journey(42, 50).legs[0]))
@@ -135,6 +154,21 @@ class DemoJourneysTest(unittest.TestCase):
         [walk] = self.demo.journeys(self.home, self.by_name["Lindenallee"], "walk", NOW)
         self.assertEqual((walk.leave, len(walk.legs)), (NOW, 1))
 
+    def test_arrive_by(self):
+        by = NOW + timedelta(hours=1)
+        found = self.demo.journeys(self.home, self.by_name["Musterstadt Hbf"], "tram", by, arrive=True)
+        self.assertTrue(found)
+        self.assertTrue(all(j.arrive <= by for j in found))
+        self.assertGreater(found[-1].arrive, by - timedelta(minutes=15))  # die letzte passende, nicht irgendeine
+        [walk] = self.demo.journeys(self.home, self.by_name["Lindenallee"], "walk", by, arrive=True)
+        self.assertEqual(walk.arrive, by)
+
+    def test_invented_delays(self):
+        found = self.demo.journeys(self.home, self.by_name["Musterstadt Hbf"], "tram", NOW.replace(minute=0))
+        delays = {j.rides[0].planned_start.minute if j.rides[0].planned_start else None: j.delay for j in found}
+        self.assertEqual(delays.get(12), 4)
+        self.assertIn(0, delays.values())
+
 
 class FakeJourneys:
     """Orte aus einer festen Liste; Verbindungen je Art mit fester Dauer."""
@@ -147,14 +181,15 @@ class FakeJourneys:
     ]
 
     def __init__(self, fail=()):
-        self.fail, self.calls = fail, []
+        self.fail, self.calls, self.asked = fail, [], []
 
     def search(self, text, near):
         self.calls.append(("search", text))
         return [p for p in self.PLACES if text.casefold() in p.name.casefold()]
 
-    def journeys(self, origin, destination, mode, depart):
+    def journeys(self, origin, destination, mode, depart, arrive=False):
         self.calls.append((mode, origin.id, destination.id))
+        self.asked.append((depart, arrive))
         if mode in self.fail:
             raise JourneyError(f"kein Weg: {mode}")
         if mode == "train":  # der gesuchte Zug fährt 2 Minuten nach `depart` (API fragt etwas früher)
@@ -274,6 +309,13 @@ class JourneysApiTest(unittest.TestCase):
     def test_shift_departs_later(self):
         data = _go(_client(FakeJourneys()), "home", "p_linden", mode="tram", shift=2).json()
         self.assertEqual(data["journeys"][0]["leave"], "2030-03-05T09:30:00")
+
+    def test_own_time_and_arrival(self):
+        fake = FakeJourneys()
+        data = _go(_client(fake), "home", "p_linden", mode="tram", when="2030-03-06T08:15:00", arrive=True).json()
+        self.assertEqual(fake.asked[-1], (datetime(2030, 3, 6, 8, 15), True))
+        self.assertIn("delay", data["journeys"][0])
+        self.assertEqual(_go(_client(fake), "home", "p_linden", mode="tram", when="2031-01-01T08:00:00").status_code, 422)
 
     def test_without_source(self):
         self.assertEqual(_go(_client(None), "home", "p_far").status_code, 503)

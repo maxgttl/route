@@ -1,8 +1,11 @@
 import type { Connection } from "../api";
 import { clock } from "../format";
 
-/** Ab 5 Minuten gilt ein Zug als verspätet und wird hervorgehoben. */
-export const LATE_FROM = 5;
+/** Ab 3 Minuten gilt ein Zug (oder eine Bahn) als verspätet und steht in Rot da. */
+export const LATE_FROM = 3;
+
+/** Verspätung aus der Echtzeit: null (unbekannt) und kleine zählen nicht. */
+export const isLate = (minutes: number | null) => minutes !== null && minutes >= LATE_FROM;
 
 export type TrainStatus = "ok" | "late" | "cancelled";
 

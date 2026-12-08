@@ -22,7 +22,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 
 from umweg.config import Location
-from umweg.journey import MODES, TRAIN, Halt, Journey, JourneyError, Leg, Place
+from umweg.journey import MODES, TRAIN, Halt, Journey, JourneyError, Leg, Place, latest_arriving
 from umweg.net import request_json
 from umweg.transit import Point
 
@@ -104,6 +104,7 @@ class TransitousJourneys:
         self._found: dict[tuple, tuple[float, list[Place]]] = {}
         self._direct: dict[tuple, tuple[float, dict[str, tuple[Leg, ...]]]] = {}
         self._transit: dict[tuple, _Batch] = {}
+        self._arriving: dict[tuple, tuple[float, list[Journey]]] = {}
         self._failed: tuple[float, str] | None = None
         self._counted: tuple[date, int] = (date.min, 0)
 
@@ -128,17 +129,21 @@ class TransitousJourneys:
         self._found[key] = (self._clock(), places)
         return places
 
-    def journeys(self, origin: Place, destination: Place, mode: str, depart: datetime) -> list[Journey]:
+    def journeys(self, origin: Place, destination: Place, mode: str, depart: datetime,
+                 arrive: bool = False) -> list[Journey]:
         if mode not in (*MODES, "all", TRAIN):
             raise JourneyError(f"Unbekannte Art: {mode}")
         depart = depart.replace(second=0, microsecond=0)
         if mode in ("walk", "bike"):
-            return [self._direct_journey(origin, destination, mode, depart)]
+            return [self._direct_journey(origin, destination, mode, depart, arrive)]
+        if arrive:
+            return self._arriving_journeys(origin, destination, mode, depart)
         return self._transit_journeys(origin, destination, mode, depart)
 
     # --- Zu Fuß und Rad ------------------------------------------------------------------
 
-    def _direct_journey(self, origin: Place, destination: Place, mode: str, depart: datetime) -> Journey:
+    def _direct_journey(self, origin: Place, destination: Place, mode: str, depart: datetime,
+                        arrive: bool = False) -> Journey:
         key = (self._where(origin), origin.name, self._where(destination), destination.name)
         hit = self._direct.get(key)
         if not hit or self._clock() - hit[0] >= self.DIRECT_SECONDS:
@@ -156,8 +161,9 @@ class TransitousJourneys:
             word = "zu Fuß" if mode == "walk" else "mit dem Rad"
             raise JourneyError(f"Transitous kennt keinen Weg {word} nach {destination.name}")
         (leg,) = hit[1][mode]
-        # Derselbe Weg, nur zeitlich so verschoben, dass er jetzt beginnt
-        moved = Leg(mode=mode, start=depart, end=depart + (leg.end - leg.start), origin=leg.origin,
+        # Derselbe Weg, nur zeitlich so verschoben, dass er zur gewünschten Zeit beginnt (bzw. ankommt)
+        start = depart - (leg.end - leg.start) if arrive else depart
+        moved = Leg(mode=mode, start=start, end=start + (leg.end - leg.start), origin=leg.origin,
                     destination=leg.destination, path=leg.path)
         return Journey(mode=mode, legs=(moved,))
 
@@ -172,13 +178,7 @@ class TransitousJourneys:
             data = self._plan(origin, destination, depart, {
                 "transitModes": _TRANSIT[mode], "numItineraries": self.ITINERARIES,
                 "directModes": "WALK", "maxDirectTime": 0})
-            journeys = []
-            for itinerary in data.get("itineraries") or []:
-                legs = self._legs(itinerary, origin, destination)
-                if legs and any(leg.line for leg in legs):
-                    journey = Journey(mode=mode, legs=legs)
-                    if journey.arrive - journey.leave <= self.MAX_TRIP:
-                        journeys.append(journey)
+            journeys = self._itineraries(data, origin, destination, mode)
             batch = _Batch(fetched=self._clock(), depart=depart, journeys=tuple(journeys))
             self._transit[key] = batch
         found = self._after(batch, depart)
@@ -186,6 +186,32 @@ class TransitousJourneys:
             word = {"tram": "keine Straßenbahn und keinen Bus", TRAIN: "keinen Zug"}.get(mode, "keine Verbindung")
             raise JourneyError(f"Transitous findet {word} nach {destination.name}")
         return found
+
+    def _arriving_journeys(self, origin: Place, destination: Place, mode: str, by: datetime) -> list[Journey]:
+        """Ankunft bis `by`: eigene Anfrage an Transitous ("arriveBy"), kurz zwischengespeichert."""
+        key = (self._where(origin), origin.name, self._where(destination), destination.name, mode, by)
+        hit = self._arriving.get(key)
+        if not hit or self._clock() - hit[0] >= self.CACHE_SECONDS:
+            if len(self._arriving) > 200:  # nicht endlos wachsen lassen
+                self._arriving.clear()
+            data = self._plan(origin, destination, by, {
+                "transitModes": _TRANSIT[mode], "numItineraries": self.ITINERARIES,
+                "directModes": "WALK", "maxDirectTime": 0, "arriveBy": "true"})
+            hit = (self._clock(), latest_arriving(self._itineraries(data, origin, destination, mode), by))
+            self._arriving[key] = hit
+        if not hit[1]:
+            raise JourneyError(f"Transitous findet nichts, das bis {by:%H:%M} in {destination.name} ankommt")
+        return hit[1]
+
+    def _itineraries(self, data: dict, origin: Place, destination: Place, mode: str) -> list[Journey]:
+        journeys = []
+        for itinerary in data.get("itineraries") or []:
+            legs = self._legs(itinerary, origin, destination)
+            if legs and any(leg.line for leg in legs):
+                journey = Journey(mode=mode, legs=legs)
+                if journey.arrive - journey.leave <= self.MAX_TRIP:
+                    journeys.append(journey)
+        return journeys
 
     @staticmethod
     def _after(batch: _Batch, depart: datetime) -> list[Journey]:
@@ -292,6 +318,10 @@ class TransitousJourneys:
             if mode == "walk" and end <= start and len(raw) > 1:
                 continue  # Umstieg am selben Halt: 0 Minuten, nichts zu zeigen
             ride = mode in ("tram", "bus", "train")
+            # Mit Echtzeit kennt Transitous auch den Fahrplan: daraus die Verspätung
+            live = ride and leg.get("realTime") is True
+            planned_start = self._local(leg["scheduledStartTime"]) if live and leg.get("scheduledStartTime") else None
+            planned_end = self._local(leg["scheduledEndTime"]) if live and leg.get("scheduledEndTime") else None
             legs.append(Leg(
                 mode=mode,
                 start=start,
@@ -302,6 +332,8 @@ class TransitousJourneys:
                 line=self._line(leg) if ride else "",
                 halts=self._halts([start_place, *(leg.get("intermediateStops") or []), end_place], start, end) if ride else (),
                 direction=str(leg.get("headsign") or "") if ride else "",
+                planned_start=planned_start,
+                planned_end=planned_end,
             ))
         return tuple(legs)
 
