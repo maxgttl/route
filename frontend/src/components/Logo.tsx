@@ -17,7 +17,7 @@ export function Wordmark({ height = 24 }: { height?: number }) {
   );
 }
 
-/** Das App-Symbol: ein Weg mit Umweg, am Ende der Punkt. Immer hell, wie auf dem Home-Bildschirm. */
+/** Das App-Symbol: das "u" aus dem Schriftzug mit pinkem Punkt, auf Schwarz wie auf dem Home-Bildschirm. */
 export function Mark({ size = 96 }: { size?: number }) {
   return <img className="mark" src="/favicon.svg" width={size} height={size} alt="" />;
 }

@@ -14,11 +14,13 @@
 
 ## Name und Logo
 
-Die App heißt "umweg" ("Direkter als gedacht."). Der Schriftzug (`components/Logo.tsx`) steht oben links,
-das Symbol (`public/favicon.svg`, heller Grund) mit Schriftzug und Spruch vor der Code-Eingabe. Das Pink
-(`--brand`, #ff6b9d) trägt der Punkt im Logo, und in derselben Farbe fahren die Straßenbahnen. Die PNG-Symbole entstehen aus derselben Zeichnung ohne runde Ecken.
+Die App heißt "umweg" ("Direkter als gedacht."). Der Schriftzug (`components/Logo.tsx`) steht oben links.
+Das App-Symbol (`public/favicon.svg`) ist das "u" aus dem Schriftzug, weiß auf Schwarz, mit dem pinken
+Punkt daneben: "u.". Es steht mit Schriftzug und Spruch vor der Code-Eingabe. Das Pink (`--brand`, #ff6b9d)
+trägt der Punkt, und in derselben Farbe fahren die Straßenbahnen. Die PNG-Symbole entstehen aus derselben
+Zeichnung ohne runde Ecken (iOS rundet selbst).
 
-Beim Öffnen zeichnet sich auf hellem Grund der Weg des Symbols, dann erscheint der Punkt (`index.html`,
+Beim Öffnen zeichnet sich auf schwarzem Grund das weiße "u", dann erscheint der Punkt (`index.html`,
 `splash.ts`). Nach 1,6 s blendet er aus; Antippen überspringt, bei `prefers-reduced-motion` gibt es keine
 Wartezeit. Die App lädt währenddessen.
 
