@@ -113,6 +113,11 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
   const from = info?.origin ?? draft.from ?? (route || (draft.to && isHere(draft.to)) ? null : here);
   const to = info?.destination ?? draft.to;
 
+  // Ziel schon gewählt, Standort kommt erst danach: dann gleich suchen.
+  useEffect(() => {
+    if (here && !route && !draft.from && draft.to && !isHere(draft.to)) setRoute({ from: here, to: draft.to });
+  }, [here]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const choose = (side: "from" | "to", place: JourneyPlace) => {
     const next: Draft = { from, to, [side]: place };
     setSaved(remember(saved, place));
