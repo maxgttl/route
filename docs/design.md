@@ -114,12 +114,13 @@ Leitfrage: Was brauche ich in diesem Moment? Jede Ansicht zeigt nur das.
   - "Später" blättert stundenweise. Früher als jetzt gibt es nur bei der Zugtafel.
   - Verspätung aus der Echtzeit (Transitous): Ab 3 Minuten stehen die Zeiten rot (im Zeitstrahl, groß
     oben mit "+4 Min", im Ablauf), sonst "pünktlich" in Grün. Ohne Echtzeit steht nichts dabei.
-- Wann: Über den Reitern links ein schlichtes "Jetzt ▾" (danach "Ab 07:45", "An morgen 07:45").
+- Wann: Unter Von und Bis links ein schlichtes "Jetzt ▾" (danach "Ab 07:45", "An morgen 07:45"), schon auf
+  der Startseite, damit die erste Suche gleich zur richtigen Zeit läuft; mit Strecke rechts daneben die Reiter.
   Ein Tipp öffnet ein Blatt von unten: Abfahrt/Ankunft als Umschalter, die Uhrzeit groß und dünn
   (`<input type="time">`, auf dem iPhone das Rad des Systems), die Tage als Textzeile (Jetzt, Heute,
   Morgen, zwei Wochentage, ›  für jeden anderen Tag) und "Fertig". Bei Ankunft zeigt umweg die letzten
-  Verbindungen, die bis dahin ankommen; die Zugtafel beginnt dann zwei Stunden früher. "‹ Start" setzt
-  die Zeit auf jetzt zurück.
+  Verbindungen, die bis dahin ankommen; die Zugtafel beginnt dann zwei Stunden früher. Die Zeit bleibt,
+  bis man "Jetzt" wählt.
 - Zug (DB-Tafel): der nächste Zug groß, darunter seine Halte als Achse, darunter die Tafel.
   - Ein Zug der Tafel lässt sich antippen (Zeile mit kleinem Winkel rechts, beim Überfahren hinterlegt):
     Er steht dann oben ("Zug um 12:12"), seine Zeile in der Tafel ist hinterlegt und im Akzent.

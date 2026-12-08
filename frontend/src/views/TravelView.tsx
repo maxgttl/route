@@ -68,7 +68,7 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
   // Stunden nach (bei der Zugtafel auch vor) jetzt
   const [shift, setShift] = useState(0);
   const [allDepartures, setAllDepartures] = useState(false);
-  // Eigene Uhrzeit (Abfahrt oder Ankunft); bleibt beim Wechsel der Strecke, "‹ Start" setzt sie zurück
+  // Eigene Uhrzeit (Abfahrt oder Ankunft); schon auf der Startseite wählbar, bleibt beim Wechsel der Strecke
   const [when, setWhenState] = useState<When>(NOW);
   const [picking, setPicking] = useState(false);
   const setWhen = (next: When) => {
@@ -147,7 +147,6 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
   const back = () => {
     setDraft({ from: null, to: null });
     setRoute(null);
-    setWhenState(NOW);
   };
   const point = (place: JourneyPlace | null): [number, number] | null => (place ? [place.longitude, place.latitude] : null);
   // Tauschen geht auch, wenn erst ein Feld gewählt ist.
@@ -188,24 +187,22 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
         <PlaceField label="Bis" here={here} placeholder={route ? undefined : "Wohin?"} icon={<PinIcon size={18} tone="end" />} value={to} saved={saved} onSaved={setSaved} onSelect={(place) => choose("to", place)} />
       </div>
 
-      {/* Wann, und wie du fährst: nur die Reiter, die zur Strecke passen */}
-      {route && (
-        <div className="travel-bar">
-          <button className="when-button" onClick={() => setPicking(true)} aria-haspopup="dialog">
-            {whenLabel(when, new Date())}
-            <ChevronDownIcon size={12} />
-          </button>
-          {modes.length > 1 && (
-            <div className="segments" role="group" aria-label="Wie du fährst">
-              {modes.map((mode) => (
-                <button key={mode} aria-pressed={mode === shown} onClick={() => setTab(mode)}>
-                  {MODE_LABEL[mode]}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {/* Wann (schon vor der Suche wählbar), und wie du fährst: nur die Reiter, die zur Strecke passen */}
+      <div className="travel-bar">
+        <button className="when-button" onClick={() => setPicking(true)} aria-haspopup="dialog">
+          {whenLabel(when, new Date())}
+          <ChevronDownIcon size={12} />
+        </button>
+        {modes.length > 1 && (
+          <div className="segments" role="group" aria-label="Wie du fährst">
+            {modes.map((mode) => (
+              <button key={mode} aria-pressed={mode === shown} onClick={() => setTab(mode)}>
+                {MODE_LABEL[mode]}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {picking && <TimeSheet when={when} now={new Date()} onDone={setWhen} onClose={() => setPicking(false)} />}
 
       {!route && routeHint(draft) && <p className="sub">{routeHint(draft)}</p>}
