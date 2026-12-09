@@ -67,6 +67,15 @@ export function LegLine({ leg, current }: { leg: JourneyLeg; current: number | n
       <span className="pill" data-mode={leg.mode}>
         {leg.line}
       </span>{" "}
+      {leg.mode === "train" && leg.track && (
+        <>
+          <span className="track" data-changed={leg.planned_track ? true : undefined}>
+            Gl. {leg.track}
+            {leg.planned_track && <s className="sub"> {leg.planned_track}</s>}
+          </span>
+          {" · "}
+        </>
+      )}
       {leg.direction && <>Richtung {leg.direction} · </>}
       {between === 1 ? "1 Halt" : `${between} Halte`} bis {leg.to}
       {leg.halts.length >= 2 && <HaltStrip halts={leg.halts} mode={leg.mode} current={current} />}

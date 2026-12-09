@@ -114,6 +114,9 @@ export type JourneyLeg = {
   /** Verspätung in Minuten; null = keine Echtzeit (oder zu Fuß) */
   delay: number | null;
   arrival_delay: number | null;
+  /** Gleis beim Einstieg, falls bekannt; `planned_track` nur bei einem Gleiswechsel */
+  track?: string | null;
+  planned_track?: string | null;
   path: LonLat[];
 };
 

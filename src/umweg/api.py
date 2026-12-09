@@ -159,6 +159,7 @@ def journey_json(journey: Journey) -> dict:
             {"mode": leg.mode, "start": leg.start.isoformat(), "end": leg.end.isoformat(), "minutes": leg.minutes,
              "delay": leg.delay, "arrival_delay": leg.arrival_delay,
              "from": leg.origin, "to": leg.destination, "line": leg.line, "direction": leg.direction,
+             "track": leg.track or None, "planned_track": leg.planned_track or None,
              "halts": [{"name": halt.name, "position": [halt.position[1], halt.position[0]], "time": _iso(halt.time)}
                        for halt in leg.halts],
              "path": [[point[1], point[0]] for point in leg.path]}

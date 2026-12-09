@@ -318,6 +318,9 @@ class TransitousJourneys:
             live = ride and leg.get("realTime") is True
             planned_start = self._local(leg["scheduledStartTime"]) if live and leg.get("scheduledStartTime") else None
             planned_end = self._local(leg["scheduledEndTime"]) if live and leg.get("scheduledEndTime") else None
+            # Gleis beim Einstieg; mit Echtzeit kann es vom Fahrplan abweichen ("scheduledTrack")
+            track = str(start_place.get("track") or "") if ride else ""
+            planned_track = str(start_place.get("scheduledTrack") or "") if track else ""
             legs.append(Leg(
                 mode=mode,
                 start=start,
@@ -330,6 +333,8 @@ class TransitousJourneys:
                 direction=str(leg.get("headsign") or "") if ride else "",
                 planned_start=planned_start,
                 planned_end=planned_end,
+                track=track,
+                planned_track=planned_track if planned_track != track else "",
             ))
         return tuple(legs)
 

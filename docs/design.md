@@ -104,7 +104,9 @@ Leitfrage: Was brauche ich in diesem Moment? Jede Ansicht zeigt nur das.
 - Tür zu Tür (Alle, Straßenbahn, Zu Fuß, Rad):
   - Links groß im Akzent, wann man los muss ("Losgehen", "Losfahren" oder "Abfahrt"), dazu Ankunft,
     Dauer und Umstiege. Darunter der Ablauf: jeder Abschnitt mit Uhrzeit; Linien als Pille in der
-    Farbe ihrer Art, mit Richtung und Zahl der Halte.
+    Farbe ihrer Art, mit Richtung und Zahl der Halte. Bei Zügen direkt nach der Pille das Gleis
+    ("Gl. 5", kräftig), sofern Transitous es kennt; bei einem Gleiswechsel orange mit dem alten
+    Gleis durchgestrichen, wie in der Tafel.
   - Unter jeder Linie die Halte als Achse (siehe "Halte als Achse").
   - Rechts die Karte; auf dem iPhone steht sie oben. Darunter Links zu Apple Karten und zum Liniennetz.
   - Zeitstrahl über dem Ablauf, wenn es mehrere Verbindungen gibt: eine Zeile je Verbindung auf

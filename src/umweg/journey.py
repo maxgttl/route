@@ -73,6 +73,9 @@ class Leg:
     # Bei Bus und Bahn mit Echtzeit: die Zeiten laut Fahrplan; ohne Echtzeit None
     planned_start: datetime | None = None
     planned_end: datetime | None = None
+    # Gleis (oder Steig) beim Einstieg, falls bekannt; `planned_track` nur, wenn es davon abweicht
+    track: str = ""
+    planned_track: str = ""
 
     @property
     def minutes(self) -> int:

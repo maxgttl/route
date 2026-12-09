@@ -281,13 +281,15 @@ class DemoJourneys:
         while board < ready or board.minute not in self.TRAIN_AT:
             board += timedelta(minutes=1)
         minutes = max(5, round(distance_km(a, b) / 70 * 60) + 3)
-        return self._train_leg(a, b, board, minutes, "S 8", b.name)
+        return self._train_leg(a, b, board, minutes, "S 8", b.name, track="2", planned_track="1")
 
     @staticmethod
-    def _train_leg(a: JourneyPlace, b: JourneyPlace, board: datetime, minutes: int, line: str, direction: str) -> Leg:
+    def _train_leg(a: JourneyPlace, b: JourneyPlace, board: datetime, minutes: int, line: str, direction: str,
+                   track: str = "3", planned_track: str = "") -> Leg:
         middle = ((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2 + 0.01)
         return Leg("train", board, board + timedelta(minutes=minutes), a.name, b.name,
                    ((a.latitude, a.longitude), middle, (b.latitude, b.longitude)), line=line, direction=direction,
+                   track=track, planned_track=planned_track,
                    halts=(Halt(a.name, (a.latitude, a.longitude), board),
                           Halt(_VIA[0], middle, board + timedelta(minutes=minutes // 2)),
                           Halt(b.name, (b.latitude, b.longitude), board + timedelta(minutes=minutes))))

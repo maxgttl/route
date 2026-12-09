@@ -463,6 +463,12 @@ code {
   color: var(--warn);
 }
 
+/* Gleis im Ablauf: das Wichtigste beim Umsteigen, deshalb kräftig */
+.track {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* Ein Zug der Tafel lässt sich antippen; der gewählte steht oben mit seinen Halten. */
 .departures li[role="button"] {
   margin: 0 -8px;

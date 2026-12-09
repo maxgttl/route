@@ -52,7 +52,8 @@ def _trip(board: datetime, train=False) -> dict:
     change = _leg("WALK", board + timedelta(minutes=9), board + timedelta(minutes=11), TRAM_HBF, PLATFORM)
     legs = [walk, tram, change]
     if train:
-        legs.append(_leg("REGIONAL_RAIL", board + timedelta(minutes=15), board + timedelta(minutes=45), PLATFORM, END,
+        legs.append(_leg("REGIONAL_RAIL", board + timedelta(minutes=15), board + timedelta(minutes=45),
+                         {**PLATFORM, "track": "5", "scheduledTrack": "3"}, END,
                          displayName="RE 4 (4711)", headsign="Neustadt", intermediateStops=[_place("Wiesental", 50.1, 10.05)]))
     return {"startTime": walk["startTime"], "endTime": legs[-1]["endTime"], "legs": legs}
 
@@ -188,6 +189,8 @@ class TransitTest(unittest.TestCase):
         self.assertEqual((train.line, train.destination, [h.name for h in train.halts]),
                          ("RE 4", "Beispielburg", ["Musterstadt Hbf", "Wiesental", "Beispielburg"]))
         self.assertEqual(first.transfers, 1)
+        self.assertEqual((train.track, train.planned_track), ("5", "3"))  # Gleiswechsel
+        self.assertEqual(first.legs[1].track, "")  # Transitous kennt hier kein Gleis
         self.assertIn("RAIL", fake.plans()[0]["transitModes"])
 
     def test_train_only(self):
