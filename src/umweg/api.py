@@ -354,7 +354,9 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         missing = list({id(leg): leg for j in journeys for leg in j.legs if leg.mode == TRAIN and not leg.track}.values())
         if not missing:
             return journeys
-        with ThreadPoolExecutor(max_workers=min(len(missing), 6)) as pool:
+        # Höchstens drei gleichzeitig: OpenBoards erlaubt 10 Anfragen je Sekunde, und eine leere Tafel
+        # wird einmal wiederholt. So bleibt eine Suche bei höchstens sechs Anfragen auf einmal.
+        with ThreadPoolExecutor(max_workers=min(len(missing), 3)) as pool:
             filled = dict(zip(map(id, missing), pool.map(db_track, missing)))
         return [replace(j, legs=tuple(filled.get(id(leg), leg) for leg in j.legs)) for j in journeys]
 
