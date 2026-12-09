@@ -24,7 +24,8 @@ import sys
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -39,7 +40,7 @@ from pydantic import BaseModel, Field
 from umweg.config import Location, db_credentials
 from umweg.db_openboards import DbOpenBoards
 from umweg.demo import DEMO_DOORSTEP, HOME, DemoJourneys, DemoTrains, DemoTransit
-from umweg.journey import MODES, SAME_TRAIN, TRAIN, Journey, JourneyError, JourneyPort, best, fitting_modes, same_place, same_train
+from umweg.journey import MODES, SAME_TRAIN, TRAIN, Journey, JourneyError, JourneyPort, Leg, best, fitting_modes, same_place, same_train
 from umweg.journey import Place as JourneyPlace
 from umweg.station_list import BUNDLED, StationList
 from umweg.trains import Connection, Station, TrainError, TrainPort
@@ -107,6 +108,15 @@ def demo_sources(**options) -> Sources:
 def _naive(moment: datetime) -> datetime:
     """Zeiten ohne Zone sind Ortszeit wie überall in der App; mit Zone werden sie umgerechnet."""
     return moment.astimezone().replace(tzinfo=None) if moment.tzinfo else moment
+
+
+def _plain_name(name: str) -> str:
+    """Für den Vergleich von Bahnhofsnamen: "Musterstadt-Ost" und "Musterstadt Ost" sind gleich."""
+    return " ".join(re.findall(r"[0-9a-zäöüß]+", name.casefold()))
+
+
+def _minute(moment: datetime) -> datetime:
+    return _naive(moment).replace(second=0, microsecond=0)
 
 
 def _iso(moment: datetime | None) -> str | None:
@@ -298,19 +308,55 @@ def create_app(sources: Sources | None = None) -> FastAPI:
     db_stations: dict[str, Station | None] = {}
 
     def db_station(place: JourneyPlace) -> Station | None:
-        """Der Bahnhof der DB mit genau diesem Namen, für die Tafel unter "Zug"."""
-        if place.kind != "station" or sources.trains is None:
+        """Der Bahnhof der DB zu diesem Ort, für die Tafel unter "Zug"."""
+        return db_station_named(place.name) if place.kind == "station" else None
+
+    def db_station_named(name: str) -> Station | None:
+        """Der Bahnhof der DB mit diesem Namen (Bindestriche, Klammern und Groß/klein egal)."""
+        if sources.trains is None:
             return None
-        if place.name not in db_stations:
+        if name not in db_stations:
             if len(db_stations) > 2000:  # nicht endlos wachsen lassen
                 db_stations.clear()
             try:
-                matches = sources.trains.stations(place.name)
+                matches = sources.trains.stations(name)
             except TrainError:
                 return None  # beim nächsten Mal noch einmal versuchen
-            wanted = place.name.casefold()
-            db_stations[place.name] = next((s for s in matches if s.name.casefold() == wanted), None)
-        return db_stations[place.name]
+            wanted = _plain_name(name)
+            db_stations[name] = next((s for s in matches if _plain_name(s.name) == wanted), None)
+        return db_stations[name]
+
+    def db_track(leg: Leg) -> Leg:
+        """Gleis eines Zuges von der Abfahrtstafel der DB, wenn Transitous keines kennt (oft an kleinen Bahnhöfen)."""
+        station = db_station_named(leg.origin)
+        if station is None:
+            return leg
+        planned = _minute(leg.planned_start or leg.start)
+        try:
+            board = sources.trains.connections(station, None, planned - timedelta(minutes=1))
+        except TrainError:
+            return leg
+        same_time = [c for c in board if _minute(c.departure) == planned and c.platform]
+        # Dieselbe Linie ("RB13" bei Transitous, "RB 13" bei der DB); sonst der einzige Zug zu dieser Minute
+        line = "".join(leg.line.split()).casefold()
+        hit = next((c for c in same_time if "".join(c.line.split()).casefold() == line), None)
+        if hit is None and len(same_time) == 1:
+            hit = same_time[0]
+        if hit is None:
+            return leg
+        changed = hit.planned_platform and hit.planned_platform != hit.platform
+        return replace(leg, track=hit.platform, planned_track=hit.planned_platform if changed else "")
+
+    def with_tracks(journeys: list[Journey]) -> list[Journey]:
+        """Fehlende Gleise bei Zügen von der DB nachtragen; die Tafeln werden gleichzeitig abgefragt."""
+        if sources.trains is None:
+            return journeys
+        missing = list({id(leg): leg for j in journeys for leg in j.legs if leg.mode == TRAIN and not leg.track}.values())
+        if not missing:
+            return journeys
+        with ThreadPoolExecutor(max_workers=min(len(missing), 6)) as pool:
+            filled = dict(zip(map(id, missing), pool.map(db_track, missing)))
+        return [replace(j, legs=tuple(filled.get(id(leg), leg) for leg in j.legs)) for j in journeys]
 
     def chosen_time(when: datetime | None) -> datetime:
         """Die gewählte Zeit (in Ortszeit, ohne Zone), sonst jetzt; nie weiter als `AHEAD_DAYS` voraus."""
@@ -381,7 +427,7 @@ def create_app(sources: Sources | None = None) -> FastAPI:
 
         with ThreadPoolExecutor(max_workers=len(kinds)) as pool:
             answers = list(pool.map(ask, kinds))
-        found = [j for answer in answers if not isinstance(answer, JourneyError) for j in answer]
+        found = with_tracks([j for answer in answers if not isinstance(answer, JourneyError) for j in answer])
         missing = [{"mode": kind, "reason": str(answer)} for kind, answer in zip(kinds, answers)
                    if isinstance(answer, JourneyError)]
         if not found:

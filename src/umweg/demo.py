@@ -281,11 +281,12 @@ class DemoJourneys:
         while board < ready or board.minute not in self.TRAIN_AT:
             board += timedelta(minutes=1)
         minutes = max(5, round(distance_km(a, b) / 70 * 60) + 3)
-        return self._train_leg(a, b, board, minutes, "S 8", b.name, track="2", planned_track="1")
+        # Ohne Gleis, wie Transitous an kleinen Bahnhöfen: Das trägt die API von der Demo-Tafel nach.
+        return self._train_leg(a, b, board, minutes, "S 8", b.name)
 
     @staticmethod
     def _train_leg(a: JourneyPlace, b: JourneyPlace, board: datetime, minutes: int, line: str, direction: str,
-                   track: str = "3", planned_track: str = "") -> Leg:
+                   track: str = "", planned_track: str = "") -> Leg:
         middle = ((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2 + 0.01)
         return Leg("train", board, board + timedelta(minutes=minutes), a.name, b.name,
                    ((a.latitude, a.longitude), middle, (b.latitude, b.longitude)), line=line, direction=direction,

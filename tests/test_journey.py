@@ -10,7 +10,7 @@ from umweg.api import Sources, create_app
 from umweg.config import Location
 from umweg.demo import DEMO_DOORSTEP, DemoJourneys, DemoTrains
 from umweg.journey import Halt, Journey, JourneyError, Leg, Place, best, distance_km, fitting_modes, latest_arriving, same_train
-from umweg.trains import Station
+from umweg.trains import Connection, Station
 
 NOW = datetime(2030, 3, 5, 7, 30)
 CENTER = Location("Musterstadt", 50.0, 10.0)
@@ -258,6 +258,21 @@ class JourneysApiTest(unittest.TestCase):
     def test_no_first_for_the_train_board(self):
         data = _go(_client(FakeJourneys()), "p_hbf", "p_far", first=True).json()
         self.assertNotIn("first", data)
+
+    def test_missing_track_comes_from_the_db_board(self):
+        class TrainInAll(FakeJourneys):
+            def journeys(self, origin, destination, mode, depart, arrive=False):
+                return super().journeys(origin, destination, "train" if mode == "all" else mode, depart, arrive)
+
+        class Board(Trains):
+            def connections(self, origin, destination, now):
+                train = now + timedelta(minutes=1)  # die API fragt eine Minute vor der Abfahrt
+                return [Connection("x", "RE 4", "RE", "Beispielburg", train, None, "5", "3"),
+                        Connection("y", "S 1", "S", "Altdorf", train, None, "1", "1")]
+
+        data = _go(_client(TrainInAll(), trains=Board()), "p_hbf", "p_linden", mode="all").json()
+        train = data["journeys"][0]["legs"][1]
+        self.assertEqual((train["line"], train["track"], train["planned_track"]), ("RE4", "5", "3"))
 
     def test_two_db_stations_get_the_train_tab(self):
         data = _go(_client(FakeJourneys()), "p_hbf", "p_far").json()
