@@ -8,7 +8,7 @@ import { MODE_LABEL, MapPane, Timeline, Trip, journeyTitle, useSimRunning } from
 import { LinePill, Platform, TimeCell, TrainState, departed, statusOf, stillWaiting } from "../components/trains";
 import { Favorites } from "../components/Favorites";
 import { type Saved, isHere, loadSaved, remember, storeSaved, suggestions } from "../places";
-import { type Position, originFor } from "../start";
+import { type Position, followHere, originFor } from "../start";
 import { useLocation } from "../useLocation";
 import { useJourneySim } from "../simulation";
 import { Loading, Problem, Section } from "../components/ui";
@@ -124,9 +124,17 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
   const from = info?.origin ?? draft.from ?? (route || (draft.to && isHere(draft.to)) ? null : here);
   const to = info?.destination ?? draft.to;
 
-  // Ziel schon gewählt, Standort kommt erst danach: dann gleich suchen.
+  // Neuer Standort (erst ab 100 m, siehe useLocation):
   useEffect(() => {
-    if (here && !route && !draft.from && draft.to && !isHere(draft.to)) setRoute({ from: here, to: draft.to });
+    if (!here) return;
+    // Ziel schon gewählt, Standort kommt erst danach: gleich suchen.
+    if (!route && !draft.from && draft.to && !isHere(draft.to)) return setRoute({ from: here, to: draft.to });
+    // Unterwegs: Steht "Mein Standort" in der Strecke, gilt der neue; Reiter und Blättern bleiben.
+    const moved = route && followHere(route, here);
+    if (moved) {
+      setRouteState(moved);
+      setDraft(moved);
+    }
   }, [here]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choose = (side: "from" | "to", place: JourneyPlace) => {

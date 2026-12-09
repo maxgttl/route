@@ -1,8 +1,12 @@
 // Standort des Geräts: erst nach einem Tipp, danach beim Öffnen von selbst. Gespeichert wird nur,
 // dass er erlaubt ist, nie die Position.
-import { useCallback, useEffect, useState } from "react";
+//
+// Solange die App sichtbar ist, verfolgt der Browser den Standort (`watchPosition`). Ein neuer gilt
+// erst ab `MOVED_METERS`: So springt er nicht um ein paar Meter hin und her, und eine Verbindung ab
+// "Mein Standort" wird nur neu gesucht, wenn man wirklich woanders ist. Im Hintergrund ruht alles (Akku).
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { JourneyPlace } from "./api";
-import { type Position, herePlace } from "./start";
+import { type Position, herePlace, movedFar } from "./start";
 
 // Alter Name bleibt, sonst fragt die App wieder neu.
 const KEY = "route.locate";
@@ -26,36 +30,59 @@ const keep = (yes: boolean) => {
 export function useLocation(demo: Position | undefined) {
   const [here, setHere] = useState<JourneyPlace | null>(null);
   const [state, setState] = useState<"idle" | "searching" | "failed">("idle");
+  // Die zuletzt übernommene (genaue) Position, zum Vergleichen
+  const last = useRef<Position | null>(null);
+  const watch = useRef<number | null>(null);
+
+  const found = useCallback((position: Position) => {
+    setState("idle");
+    keep(true);
+    if (!movedFar(last.current, position)) return;
+    last.current = { latitude: position.latitude, longitude: position.longitude };
+    setHere(herePlace(position));
+  }, []);
+
+  const stop = useCallback(() => {
+    if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
+    watch.current = null;
+  }, []);
 
   const locate = useCallback(() => {
-    const found = (position: Position) => {
-      setHere(herePlace(position));
-      setState("idle");
-      keep(true);
-    };
     if (demo) return found(demo);
     if (!navigator.geolocation) return setState("failed");
-    setState("searching");
-    navigator.geolocation.getCurrentPosition(
+    if (watch.current !== null) {
+      if (last.current) return; // läuft schon und kennt den Standort
+      stop(); // noch nichts gefunden: neu anfragen
+    }
+    if (!last.current) setState("searching");
+    watch.current = navigator.geolocation.watchPosition(
       ({ coords }) => found(coords),
       (error) => {
         // Abgelehnt: nicht wieder von selbst fragen.
-        if (error.code === error.PERMISSION_DENIED) keep(false);
-        setState("failed");
+        if (error.code === error.PERMISSION_DENIED) {
+          keep(false);
+          stop();
+        }
+        // Kurz kein Signal (Tunnel): den letzten Standort behalten
+        if (!last.current) setState("failed");
       },
-      { timeout: 10_000, maximumAge: 60_000 },
+      { timeout: 15_000, maximumAge: 30_000 },
     );
-  }, [demo]);
+  }, [demo, found, stop]);
 
   useEffect(() => {
     if (wanted()) locate();
-    // Zurück in der App: Man ist vielleicht woanders.
+    // Im Hintergrund nicht verfolgen; zurück in der App weiter (man ist vielleicht woanders).
     const again = () => {
-      if (!document.hidden && wanted()) locate();
+      if (document.hidden) stop();
+      else if (wanted()) locate();
     };
     document.addEventListener("visibilitychange", again);
-    return () => document.removeEventListener("visibilitychange", again);
-  }, [locate]);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      stop();
+    };
+  }, [locate, stop]);
 
   return { here, locate, searching: state === "searching", failed: state === "failed" };
 }
