@@ -23,6 +23,7 @@ import os
 import sys
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -64,14 +65,17 @@ MIN_CODE_LENGTH = 8
 
 
 class FreshFiles(StaticFiles):
-    """Der Browser fragt bei jedem Aufruf nach, ob es eine neue Version gibt.
+    """Die Seite selbst fragt der Browser bei jedem Aufruf nach, ob es eine neue Version gibt
+    (sonst zeigt er nach einem Neubau oft noch die alte an).
 
-    Sonst zeigt er nach einem Neubau der Oberfläche oft noch die alte an.
+    Die Dateien unter `assets/` tragen eine Prüfsumme im Namen und ändern sich nie: Die darf der
+    Browser ein Jahr behalten. Das spart beim Öffnen das Nachfragen für über 1 MB Kartencode.
     """
 
     async def get_response(self, path, scope):
         response = await super().get_response(path, scope)
-        response.headers["Cache-Control"] = "no-cache"
+        immutable = path.startswith("assets/") and response.status_code == 200
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if immutable else "no-cache"
         return response
 
 
@@ -211,6 +215,8 @@ class JourneysBody(BaseModel):
     # Eigene Uhrzeit statt jetzt; mit `arrive` ist es die gewünschte Ankunft
     when: datetime | None = None
     arrive: bool = False
+    # Ohne `mode`: mit `first` gleich die Verbindungen des ersten Reiters mitschicken (spart eine Runde)
+    first: bool = False
     line: str = Field("", max_length=20)
     at: datetime | None = None
     actual: datetime | None = None
@@ -347,29 +353,42 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         if all(stations):
             result["stations"] = {"from": station_json(stations[0]), "to": station_json(stations[1])}
         if mode is None:
-            return result  # nur die Reiter, noch keine Anfrage an die Quelle
+            # Nur die Reiter; mit `first` auch schon der erste (außer der Zugtafel, die hat eine eigene Abfrage).
+            if body.first and not all(stations):
+                result["first"] = {"mode": "all", **connections(origin, destination, "all", fitting, body)}
+            return result
         if mode not in modes:
             return {**result, "error": "Diese Art passt nicht zu dieser Strecke"}
         if mode == TRAIN:
             return {**result, **train_halts(origin, destination, body.line, body.at, body.actual)}
+        return {**result, **connections(origin, destination, mode, fitting, body)}
 
-        # "Alle": durchgehende Verbindungen und, wo es passt, zu Fuß und Rad zum Vergleich.
-        depart = chosen_time(body.when) + timedelta(hours=shift)
-        found: list[Journey] = []
-        errors: list[str] = []
-        for kind in (["all", *(m for m in ("walk", "bike") if m in fitting)] if mode == "all" else [mode]):
+    def connections(origin: JourneyPlace, destination: JourneyPlace, mode: str, fitting: tuple[str, ...],
+                    body: JourneysBody) -> dict:
+        """Verbindungen einer Art. "Alle": durchgehende und, wo es passt, zu Fuß und Rad zum Vergleich.
+
+        Die Anfragen an die Quelle laufen gleichzeitig, sonst addieren sich die Wartezeiten.
+        """
+        depart = chosen_time(body.when) + timedelta(hours=body.shift)
+        kinds = ["all", *(m for m in ("walk", "bike") if m in fitting)] if mode == "all" else [mode]
+
+        def ask(kind: str) -> list[Journey] | JourneyError:
             try:
-                found += sources.journeys.journeys(origin, destination, kind, depart, body.arrive)
+                return sources.journeys.journeys(origin, destination, kind, depart, body.arrive)
             except JourneyError as error:
-                if mode == "all":
-                    result["missing"].append({"mode": kind, "reason": str(error)})
-                errors.append(str(error))
+                return error
+
+        with ThreadPoolExecutor(max_workers=len(kinds)) as pool:
+            answers = list(pool.map(ask, kinds))
+        found = [j for answer in answers if not isinstance(answer, JourneyError) for j in answer]
+        missing = [{"mode": kind, "reason": str(answer)} for kind, answer in zip(kinds, answers)
+                   if isinstance(answer, JourneyError)]
         if not found:
-            return {**result, "missing": [], "error": errors[0] if errors else "Keine Verbindung gefunden"}
+            return {"journeys": [], "best": None, "missing": [],
+                    "error": missing[0]["reason"] if missing else "Keine Verbindung gefunden"}
         suggestion = best(found, sources.now(), body.arrive)
-        result.update(journeys=[journey_json(j) for j in found],
-                      best=found.index(suggestion) if suggestion else None)
-        return result
+        return {"journeys": [journey_json(j) for j in found], "best": found.index(suggestion) if suggestion else None,
+                "missing": missing if mode == "all" else [], "error": None}
 
     def train_halts(origin: JourneyPlace, destination: JourneyPlace, line: str,
                     at: datetime | None, actual: datetime | None) -> dict:

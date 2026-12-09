@@ -222,9 +222,6 @@ code {
   gap: 6px;
   height: 34px;
   padding: 0 14px;
-  border: 0;
-  border-radius: 99px;
-  background: var(--fill);
   font-size: 14px;
 }
 
@@ -300,7 +297,6 @@ code {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.15);
 }
 
 .results p {
@@ -312,8 +308,6 @@ code {
 }
 
 .results button {
-  display: flex;
-  flex-direction: column;
   width: 100%;
   padding: 6px var(--space-2);
   border: 0;
@@ -364,8 +358,6 @@ code {
 
 .button.primary {
   height: 44px;
-  background: var(--accent);
-  color: var(--on-accent);
 }
 
 /* ------------------------------------------------------------ Listen */
@@ -1129,9 +1121,11 @@ code {
   color: var(--on-mode);
 }
 
+/* Auf dem Pink ist dunkle Schrift besser lesbar als weiße. */
 .pill[data-mode="tram"],
 .pill[data-mode="bus"] {
   background: var(--mode-tram);
+  color: #0b0b0c;
 }
 
 .pill[data-mode="train"] {
@@ -1652,9 +1646,6 @@ code {
   border-radius: 14px;
   background: none;
 }
-.icon-choice button[aria-pressed="true"] {
-  border-color: var(--accent);
-}
 @media (max-width: 720px) {
   .start-map {
     height: 230px;
@@ -1687,7 +1678,6 @@ code {
 /* Schwarz-weiß wie im Laden: klare Ränder, kaum gerundet, Hauptknopf voll */
 .results {
   border-color: var(--text);
-  box-shadow: none;
 }
 .results button {
   display: grid;
@@ -1722,12 +1712,6 @@ code {
 }
 .use-location .ui-icon {
   color: var(--accent);
-}
-
-/* Auf dem Pink ist dunkle Schrift besser lesbar als weiße. */
-.pill[data-mode="tram"],
-.pill[data-mode="bus"] {
-  color: #0b0b0c;
 }
 
 /* Suchfeld mit Liste darunter; auf dem iPhone beim Tippen als eigene Ansicht über allem */

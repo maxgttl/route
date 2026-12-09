@@ -249,6 +249,16 @@ class JourneysApiTest(unittest.TestCase):
         self.assertEqual(data["modes"], ["all", "tram", "walk", "bike"])
         self.assertEqual((data["journeys"], data["stations"], fake.calls), ([], None, []))
 
+    def test_first_tab_comes_along(self):
+        data = _go(_client(FakeJourneys()), "home", "p_linden", first=True).json()
+        self.assertEqual(data["first"]["mode"], "all")
+        self.assertEqual([j["mode"] for j in data["first"]["journeys"]], ["all", "walk", "bike"])
+        self.assertEqual(data["journeys"], [])  # die Reiter-Antwort selbst bleibt leer
+
+    def test_no_first_for_the_train_board(self):
+        data = _go(_client(FakeJourneys()), "p_hbf", "p_far", first=True).json()
+        self.assertNotIn("first", data)
+
     def test_two_db_stations_get_the_train_tab(self):
         data = _go(_client(FakeJourneys()), "p_hbf", "p_far").json()
         self.assertEqual(data["modes"], ["all", "train"])  # 44 km: weder Fuß, Rad noch Straßenbahn

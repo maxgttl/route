@@ -54,5 +54,25 @@ class ConnectTest(unittest.TestCase):
         self.assertTrue(all(s.closed for s in self.made))
 
 
+class TtlCacheTest(unittest.TestCase):
+    def setUp(self):
+        self.now = 0.0
+        self.cache = net.TtlCache(60, lambda: self.now, limit=3)
+
+    def test_entry_expires(self):
+        self.cache.put("a", 1)
+        self.now = 59
+        self.assertEqual(self.cache.get("a"), 1)
+        self.now = 60
+        self.assertIsNone(self.cache.get("a"))
+
+    def test_limit_drops_expired_then_oldest(self):
+        for key in "abc":
+            self.cache.put(key, key)
+            self.now += 10
+        self.cache.put("d", "d")  # voll: "a" (am ältesten) fliegt raus
+        self.assertEqual([self.cache.get(k) for k in "abcd"], [None, "b", "c", "d"])
+
+
 if __name__ == "__main__":
     unittest.main()

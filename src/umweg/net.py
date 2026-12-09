@@ -4,7 +4,9 @@ import gzip
 import http.client
 import json
 import socket
+import threading
 import urllib.request
+from collections.abc import Callable
 from urllib.request import Request
 
 # So lange darf der Verbindungsaufbau zu einer Adresse dauern. Manche Dienste haben auch eine IPv6-Adresse,
@@ -101,3 +103,39 @@ def request_bytes(url: str, headers: dict[str, str]) -> tuple[bytes, dict[str, s
         if response.headers.get("Content-Encoding") == "gzip":
             data = gzip.decompress(data)
         return data, dict(response.headers.items())
+
+
+class TtlCache[K, V]:
+    """Kleiner Zwischenspeicher: Ein Eintrag gilt `seconds` lang (nach `clock`).
+
+    Höchstens `limit` Einträge; darüber fliegen erst die abgelaufenen, dann die ältesten raus.
+    So wächst der Speicher eines lange laufenden Servers nicht ohne Ende.
+    """
+
+    def __init__(self, seconds: float, clock: Callable[[], float], limit: int = 500) -> None:
+        self._seconds, self._clock, self._limit = seconds, clock, limit
+        self._items: dict[K, tuple[float, V]] = {}
+        self._lock = threading.Lock()  # der Server beantwortet Anfragen gleichzeitig in mehreren Threads
+
+    def get(self, key: K) -> V | None:
+        with self._lock:
+            hit = self._items.get(key)
+            if hit is None:
+                return None
+            if self._clock() - hit[0] < self._seconds:
+                return hit[1]
+            del self._items[key]
+            return None
+
+    def put(self, key: K, value: V) -> None:
+        with self._lock:
+            self._put(key, value)
+
+    def _put(self, key: K, value: V) -> None:
+        now = self._clock()
+        self._items.pop(key, None)
+        if len(self._items) >= self._limit:
+            self._items = {k: hit for k, hit in self._items.items() if now - hit[0] < self._seconds}
+            while len(self._items) >= self._limit:
+                del self._items[next(iter(self._items))]  # der älteste (Reihenfolge des Eintragens)
+        self._items[key] = (now, value)

@@ -6,6 +6,7 @@ Kopfzeile `Link`). Die App lädt die Liste einmal im Monat im Hintergrund, behä
 EVA-Nummer und speichert sie außerhalb des Repositorys (öffentliche Daten, Lizenz CC0).
 """
 
+import functools
 import json
 import re
 import threading
@@ -58,6 +59,7 @@ def next_page(headers: dict[str, str]) -> str | None:
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 
 
+@functools.lru_cache(maxsize=20_000)  # die Bahnhofsnamen nur einmal umwandeln, nicht bei jeder Suche
 def _plain(text: str) -> str:
     """Für den Vergleich: klein, ohne Akzente und Satzzeichen ("Frankfurt (Main) Hbf" -> "frankfurt main hbf").
 

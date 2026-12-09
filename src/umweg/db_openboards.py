@@ -15,7 +15,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from urllib.error import HTTPError
 
-from umweg.net import request_json
+from umweg.net import TtlCache, request_json
 from umweg.station_list import StationList
 from umweg.trains import Connection, Station, TrainError, upcoming
 
@@ -177,14 +177,13 @@ class DbOpenBoards:
         self._credentials = credentials
         self._station_list = station_list or StationList(credentials)
         self._request = request
-        self._clock = clock
-        self._cache: dict[str, tuple[float, dict]] = {}
+        self._cache: TtlCache[str, dict] = TtlCache(self.CACHE_SECONDS, clock)
 
     def _call(self, url: str, body: dict | None, product: str) -> dict:
         key = f"{url}|{body}"
         hit = self._cache.get(key)
-        if hit and self._clock() - hit[0] < self.CACHE_SECONDS:
-            return hit[1]
+        if hit is not None:
+            return hit
         try:
             client_id, api_key = self._credentials()
         except (OSError, ValueError) as error:
@@ -209,7 +208,7 @@ class DbOpenBoards:
         # Leere Tafeln (auch 404) nicht merken: Das ist bei großen Bahnhöfen meist ein Aussetzer der DB,
         # und das Nachladen jede Minute soll es gleich neu versuchen.
         if data.get("departures") or data.get("arrivals"):
-            self._cache[key] = (self._clock(), data)
+            self._cache.put(key, data)
         return data
 
     def stations(self, query: str) -> list[Station]:

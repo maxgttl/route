@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { JourneyPlace } from "../api";
-import { routeHint, trainCountdown } from "./TravelView";
+import { routeHint } from "./TravelView";
+import { trainCountdown } from "./TrainBoard";
 import type { Connection } from "../api";
 import { at } from "../test/fixtures";
 

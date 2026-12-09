@@ -141,6 +141,8 @@ export type JourneysResponse = {
   /** Nur bei "Alle": Arten ohne Verbindung, mit Grund */
   missing: { mode: JourneyMode; reason: string }[];
   error: string | null;
+  /** Nur bei der Frage nach den Reitern (`loadTabs`): gleich die Verbindungen des ersten Reiters */
+  first?: Pick<JourneysResponse, "journeys" | "best" | "missing" | "error"> & { mode: JourneyMode };
 };
 
 /** Von und Nach: zwei Orte aus der Suche. */
@@ -149,8 +151,12 @@ export type JourneyRoute = { from: JourneyPlace; to: JourneyPlace };
 const body = (route: JourneyRoute) => ({ origin: route.from, destination: route.to });
 
 /** Ohne `mode` nur Orte und passende Reiter (ohne Anfrage an Transitous). */
-export const loadJourneys = (signal: AbortSignal, route: JourneyRoute, mode?: Exclude<JourneyMode, "train">, shift = 0, when: When = NOW) =>
+export const loadJourneys = (signal: AbortSignal, route: JourneyRoute, mode: Exclude<JourneyMode, "train">, shift = 0, when: When = NOW) =>
   post<JourneysResponse>("/api/journeys", { ...body(route), mode, shift, when: apiTime(when), arrive: when.arrive }, signal);
+
+/** Orte und passende Reiter, dazu (außer bei der Zugtafel) schon die Verbindungen unter "Alle": eine Runde statt zwei. */
+export const loadTabs = (signal: AbortSignal, route: JourneyRoute, when: When = NOW) =>
+  post<JourneysResponse>("/api/journeys", { ...body(route), first: true, when: apiTime(when), arrive: when.arrive }, signal);
 
 /** Ein Zug der DB-Tafel mit Halten, Zeiten und Strecke von Transitous (eine Verbindung oder `error`). */
 export const loadTrainHalts = (signal: AbortSignal, route: JourneyRoute, connection: Connection) =>

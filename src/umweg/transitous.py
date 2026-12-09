@@ -23,7 +23,7 @@ from urllib.parse import urlencode
 
 from umweg.config import Location
 from umweg.journey import MODES, TRAIN, Halt, Journey, JourneyError, Leg, Place, latest_arriving
-from umweg.net import request_json
+from umweg.net import TtlCache, request_json
 from umweg.transit import Point
 
 SERVER = "https://api.transitous.org"  # Stufe 2: hier die Adresse des eigenen MOTIS-Servers
@@ -71,7 +71,6 @@ def decode_polyline(text: str, precision: int = 6) -> tuple[Point, ...]:
 class _Batch:
     """Verbindungen aus einer Anfrage."""
 
-    fetched: float  # Uhr von `clock`
     depart: datetime  # ab dieser Zeit wurde gefragt
     journeys: tuple[Journey, ...]
 
@@ -101,10 +100,10 @@ class TransitousJourneys:
         self._zone = zone
         self._today = today
         self._server = server.rstrip("/")
-        self._found: dict[tuple, tuple[float, list[Place]]] = {}
-        self._direct: dict[tuple, tuple[float, dict[str, tuple[Leg, ...]]]] = {}
-        self._transit: dict[tuple, _Batch] = {}
-        self._arriving: dict[tuple, tuple[float, list[Journey]]] = {}
+        self._found: TtlCache[tuple, list[Place]] = TtlCache(self.SEARCH_SECONDS, clock)
+        self._direct: TtlCache[tuple, dict[str, tuple[Leg, ...]]] = TtlCache(self.DIRECT_SECONDS, clock)
+        self._transit: TtlCache[tuple, _Batch] = TtlCache(self.CACHE_SECONDS, clock)
+        self._arriving: TtlCache[tuple, list[Journey]] = TtlCache(self.CACHE_SECONDS, clock)
         self._failed: tuple[float, str] | None = None
         self._counted: tuple[date, int] = (date.min, 0)
 
@@ -113,8 +112,8 @@ class TransitousJourneys:
     def search(self, text: str, near: Location) -> list[Place]:
         key = (" ".join(text.casefold().split()), round(near.latitude, 1), round(near.longitude, 1))
         hit = self._found.get(key)
-        if hit and self._clock() - hit[0] < self.SEARCH_SECONDS:
-            return hit[1]
+        if hit is not None:
+            return hit
         data = self._get("/api/v1/geocode", {
             "text": text.strip(), "language": "de", "numResults": self.SEARCH_RESULTS,
             "place": f"{near.latitude},{near.longitude}",
@@ -126,7 +125,7 @@ class TransitousJourneys:
                 unique.setdefault((place.name, place.area, place.kind, round(place.latitude, 3),
                                    round(place.longitude, 3)), place)
         places = list(unique.values())
-        self._found[key] = (self._clock(), places)
+        self._found.put(key, places)
         return places
 
     def journeys(self, origin: Place, destination: Place, mode: str, depart: datetime,
@@ -145,8 +144,8 @@ class TransitousJourneys:
     def _direct_journey(self, origin: Place, destination: Place, mode: str, depart: datetime,
                         arrive: bool = False) -> Journey:
         key = (self._where(origin), origin.name, self._where(destination), destination.name)
-        hit = self._direct.get(key)
-        if not hit or self._clock() - hit[0] >= self.DIRECT_SECONDS:
+        found = self._direct.get(key)
+        if found is None:
             data = self._plan(origin, destination, depart, {
                 "directModes": "WALK,BIKE", "maxDirectTime": 4 * 3600, "transitModes": ""})
             found: dict[str, tuple[Leg, ...]] = {}
@@ -155,12 +154,11 @@ class TransitousJourneys:
                 kind = legs[0].mode if len(legs) == 1 else ""
                 if kind in ("walk", "bike") and kind not in found:
                     found[kind] = legs
-            hit = (self._clock(), found)
-            self._direct[key] = hit
-        if mode not in hit[1]:
+            self._direct.put(key, found)
+        if mode not in found:
             word = "zu Fuß" if mode == "walk" else "mit dem Rad"
             raise JourneyError(f"Transitous kennt keinen Weg {word} nach {destination.name}")
-        (leg,) = hit[1][mode]
+        (leg,) = found[mode]
         # Derselbe Weg, nur zeitlich so verschoben, dass er zur gewünschten Zeit beginnt (bzw. ankommt)
         length = leg.end - leg.start
         start = depart - length if arrive else depart
@@ -173,15 +171,14 @@ class TransitousJourneys:
     def _transit_journeys(self, origin: Place, destination: Place, mode: str, depart: datetime) -> list[Journey]:
         key = (self._where(origin), origin.name, self._where(destination), destination.name, mode)
         batch = self._transit.get(key)
-        fresh = batch is not None and self._clock() - batch.fetched < self.CACHE_SECONDS
-        # Ein Vorrat taugt, solange er ab höchstens `depart` gilt und noch genug Verbindungen danach hat.
-        if not (fresh and batch.depart <= depart and len(self._after(batch, depart)) >= 3):
+        # Ein Vorrat taugt, solange er frisch ist, ab höchstens `depart` gilt und noch genug Verbindungen danach hat.
+        if not (batch and batch.depart <= depart and len(self._after(batch, depart)) >= 3):
             data = self._plan(origin, destination, depart, {
                 "transitModes": _TRANSIT[mode], "numItineraries": self.ITINERARIES,
                 "directModes": "WALK", "maxDirectTime": 0})
             journeys = self._itineraries(data, origin, destination, mode)
-            batch = _Batch(fetched=self._clock(), depart=depart, journeys=tuple(journeys))
-            self._transit[key] = batch
+            batch = _Batch(depart=depart, journeys=tuple(journeys))
+            self._transit.put(key, batch)
         found = self._after(batch, depart)
         if not found:
             word = {"tram": "keine Straßenbahn und keinen Bus", TRAIN: "keinen Zug"}.get(mode, "keine Verbindung")
@@ -191,18 +188,16 @@ class TransitousJourneys:
     def _arriving_journeys(self, origin: Place, destination: Place, mode: str, by: datetime) -> list[Journey]:
         """Ankunft bis `by`: eigene Anfrage an Transitous ("arriveBy"), kurz zwischengespeichert."""
         key = (self._where(origin), origin.name, self._where(destination), destination.name, mode, by)
-        hit = self._arriving.get(key)
-        if not hit or self._clock() - hit[0] >= self.CACHE_SECONDS:
-            if len(self._arriving) > 200:  # nicht endlos wachsen lassen
-                self._arriving.clear()
+        found = self._arriving.get(key)
+        if found is None:
             data = self._plan(origin, destination, by, {
                 "transitModes": _TRANSIT[mode], "numItineraries": self.ITINERARIES,
                 "directModes": "WALK", "maxDirectTime": 0, "arriveBy": "true"})
-            hit = (self._clock(), latest_arriving(self._itineraries(data, origin, destination, mode), by))
-            self._arriving[key] = hit
-        if not hit[1]:
+            found = latest_arriving(self._itineraries(data, origin, destination, mode), by)
+            self._arriving.put(key, found)
+        if not found:
             raise JourneyError(f"Transitous findet nichts, das bis {by:%H:%M} in {destination.name} ankommt")
-        return hit[1]
+        return found
 
     def _itineraries(self, data: dict, origin: Place, destination: Place, mode: str) -> list[Journey]:
         journeys = []
