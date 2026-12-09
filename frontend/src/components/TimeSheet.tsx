@@ -27,6 +27,7 @@ export function TimeSheet({ when, now, onDone, onClose }: Props) {
 
   const days = quickDays(now);
   const today = days[0];
+  const otherDay = day !== null && !days.includes(day);
   // Ankunft "jetzt" ergibt keinen Sinn: dann gilt heute.
   const chooseArrive = (value: boolean) => {
     setArrive(value);
@@ -82,8 +83,8 @@ export function TimeSheet({ when, now, onDone, onClose }: Props) {
             </button>
           ))}
           {/* Jeder andere Tag: das Datumsfeld liegt unsichtbar über dem Winkel */}
-          <label className="other-day" data-on={(day !== null && !days.includes(day)) || undefined}>
-            {day !== null && !days.includes(day) ? dayName(day, now) : <ChevronIcon size={14} />}
+          <label className="other-day" data-on={otherDay || undefined}>
+            {otherDay ? dayName(day, now) : <ChevronIcon size={14} />}
             <input
               type="date"
               aria-label="Anderer Tag"

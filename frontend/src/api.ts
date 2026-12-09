@@ -176,6 +176,8 @@ export type TrainsResponse = {
   error: string | null;
   /** Ab wann die Tafel gilt (Ortszeit); mit `shift` früher oder später als jetzt. */
   start: string;
+  /** Bei gewünschter Ankunft: bis wann die Züge ankommen; sonst null */
+  until: string | null;
 };
 
 /** Eine eigene Suche: Abfahrten ab `origin`, mit `destination` nur Züge dorthin; `shift` blättert stundenweise. */

@@ -32,11 +32,13 @@ describe("Startseite", () => {
 
   it("zieht den Standort in der Strecke nach, andere Orte bleiben", () => {
     const old = herePlace({ latitude: 50, longitude: 10 });
-    const now = herePlace({ latitude: 50.002, longitude: 10 });
+    const now = herePlace({ latitude: 50.004, longitude: 10 }); // gut 440 m weiter
     const stop = place("stop");
     expect(followHere({ from: old, to: stop }, now)).toEqual({ from: now, to: stop });
     expect(followHere({ from: stop, to: old }, now)).toEqual({ from: stop, to: now });
     expect(followHere({ from: now, to: stop }, now)).toBeNull();
+    const near = herePlace({ latitude: 50.002, longitude: 10 }); // gut 220 m: noch nicht neu suchen
+    expect(followHere({ from: old, to: stop }, near)).toBeNull();
     expect(followHere({ from: place("a"), to: stop }, now)).toBeNull();
   });
 });

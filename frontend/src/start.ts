@@ -1,5 +1,6 @@
 // Logik der Startseite: Standort und was ein Tipp auf einen Favoriten sucht.
 import type { JourneyPlace, JourneyRoute } from "./api";
+import { isHere } from "./places";
 
 export type Position = { latitude: number; longitude: number };
 
@@ -11,7 +12,7 @@ export function herePlace({ latitude, longitude }: Position): JourneyPlace {
 }
 
 /** Erst ab dieser Strecke (Meter) gilt man als woanders: Der Standort springt sonst ständig um ein paar Meter. */
-export const MOVED_METERS = 100;
+const MOVED_METERS = 100;
 
 /** Luftlinie in Metern (für kurze Strecken genau genug). */
 export function meters(a: Position, b: Position): number {
@@ -22,11 +23,15 @@ export function meters(a: Position, b: Position): number {
 }
 
 /** Ist man so weit gegangen, dass der Standort neu gelten soll? */
-export const movedFar = (before: Position | null, now: Position) => !before || meters(before, now) >= MOVED_METERS;
+export const movedFar = (before: Position | null, now: Position, limit = MOVED_METERS) =>
+  !before || meters(before, now) >= limit;
 
-/** Steht der alte Standort in der Strecke, gilt jetzt der neue; sonst bleibt sie (null). */
+/** Eine gefundene Strecke ab "Mein Standort" wird erst ab dieser Strecke (Meter) neu gesucht. */
+export const FOLLOW_METERS = 300;
+
+/** Steht ein alter Standort (mehr als `FOLLOW_METERS` entfernt) in der Strecke, gilt jetzt der neue; sonst null. */
 export function followHere(route: JourneyRoute, here: JourneyPlace): JourneyRoute | null {
-  const follow = (place: JourneyPlace) => (place.id.startsWith("here:") && place.id !== here.id ? here : place);
+  const follow = (place: JourneyPlace) => (isHere(place) && movedFar(place, here, FOLLOW_METERS) ? here : place);
   const next = { from: follow(route.from), to: follow(route.to) };
   return next.from === route.from && next.to === route.to ? null : next;
 }

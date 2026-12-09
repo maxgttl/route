@@ -10,6 +10,13 @@ from datetime import datetime
 from typing import Protocol
 
 
+def late_minutes(actual: datetime | None, planned: datetime | None) -> int | None:
+    """Verspätung in ganzen Minuten, nie negativ; None, wenn eine der Zeiten fehlt (keine Echtzeit)."""
+    if actual is None or planned is None:
+        return None
+    return max(0, round((actual - planned).total_seconds() / 60))
+
+
 class TrainError(Exception):
     """Es konnten keine Zugdaten ermittelt werden."""
 
@@ -44,17 +51,17 @@ class Connection:
         return self.departure_actual or self.departure
 
     @property
+    def expected_arrival(self) -> datetime | None:
+        return self.arrival_actual or self.arrival
+
+    @property
     def delay_minutes(self) -> int:
         """Verspätung bei der Abfahrt in ganzen Minuten (nie negativ)."""
-        if self.departure_actual is None:
-            return 0
-        return max(0, round((self.departure_actual - self.departure).total_seconds() / 60))
+        return late_minutes(self.departure_actual, self.departure) or 0
 
     @property
     def arrival_delay_minutes(self) -> int:
-        if self.arrival is None or self.arrival_actual is None:
-            return 0
-        return max(0, round((self.arrival_actual - self.arrival).total_seconds() / 60))
+        return late_minutes(self.arrival_actual, self.arrival) or 0
 
     @property
     def platform_changed(self) -> bool:

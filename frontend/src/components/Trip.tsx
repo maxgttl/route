@@ -266,11 +266,9 @@ export function Trip({ journey, others, now, theme, active, children, head = tru
 /** Hinter "in 5 Min": "+4 Min" in Rot, "pünktlich" in Grün; ohne Echtzeit nichts. */
 function Punctuality({ minutes }: { minutes: number | null }) {
   if (minutes === null) return null;
-  if (minutes === 0) return <span className="state" data-status="ok"> · pünktlich</span>;
   return (
     <span className="state" data-status={isLate(minutes) ? "late" : "ok"}>
-      {" "}
-      · +{minutes} Min
+      {minutes === 0 ? " · pünktlich" : ` · +${minutes} Min`}
     </span>
   );
 }

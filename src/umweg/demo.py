@@ -1,6 +1,7 @@
 """Erfundene Daten für den Demo-Modus und die Tests."""
 
 import math
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 from umweg.config import Location
@@ -172,8 +173,8 @@ class DemoJourneys:
         depart = depart.replace(second=0, microsecond=0)
         if mode in ("walk", "bike"):
             leg = self._direct(origin, destination, mode, depart)
-            if arrive:
-                leg = self._direct(origin, destination, mode, depart - (leg.end - leg.start))
+            if arrive:  # derselbe Weg, so verschoben, dass er zur gewünschten Zeit ankommt
+                leg = replace(leg, start=leg.start - (leg.end - depart), end=depart)
             return [Journey(mode, (leg,))]
         if arrive and mode != TRAIN:
             return self._arriving(origin, destination, mode, depart)

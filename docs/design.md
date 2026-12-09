@@ -47,7 +47,8 @@ Solange keine Strecke gewählt ist (Mockups A und B kombiniert):
   Die Standort-Symbole sind blau.
 - Der Standort wird erst nach einem Tipp erfragt, danach beim Öffnen von selbst. Er wird nie
   gespeichert. Ist "Von" leer, gilt er. Solange die App offen ist, läuft er mit (im Hintergrund nicht);
-  ein neuer gilt erst ab 100 m. Steht "Mein Standort" in der Strecke, sucht umweg dann von dort neu.
+  ein neuer gilt erst ab 100 m. Steht "Mein Standort" in der Strecke, sucht umweg ab 300 m von dort neu,
+  höchstens alle zwei Minuten (Anfragen an Transitous sind begrenzt).
 - Ein Tipp auf einen Favoriten oder letzten Ort zeigt gleich die Verbindung dorthin; "‹ Start" führt zurück.
 - Favoriten: nur das Liniensymbol in Textfarbe, ohne Kachel und Farbe. Zum Hinzufügen ein blaues Plus.
   "Favorit hinzufügen" fragt Ort, Name und Symbol; unter "Bearbeiten" ändert ein Tipp auf die Zeile

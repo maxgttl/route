@@ -76,7 +76,6 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
     setShift(0);
     setPicking(false);
   };
-  const live = shift === 0 && when.at === null;
   const setRoute = (next: JourneyRoute | null) => {
     setRouteState(next);
     setTabState(null);
@@ -88,15 +87,17 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
     setShift(0);
   };
 
-  // Verbindungen ändern sich laufend: jede Minute still nachladen, solange die Seite offen ist.
+  // Verbindungen ändern sich laufend: jede Minute still nachladen, solange die Seite offen ist
+  // (nicht für eine eigene Zeit in mehr als zwei Stunden: Daran ändert sich so bald nichts).
   const [tick, setTick] = useState(0);
+  const timely = when.at === null || new Date(when.at).getTime() - Date.now() < 2 * 3_600_000;
   useEffect(() => {
-    if (!active || !route) return;
+    if (!active || !route || !timely) return;
     const timer = setInterval(() => {
       if (!document.hidden) setTick((value) => value + 1);
     }, 60_000);
     return () => clearInterval(timer);
-  }, [active, route]);
+  }, [active, route, timely]);
 
 
   // Erst Orte und passende Reiter (ohne Anfrage an Transitous), dann die gewählte Art.
@@ -125,17 +126,20 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
   const to = info?.destination ?? draft.to;
 
   // Neuer Standort (erst ab 100 m, siehe useLocation):
+  const followed = useRef(0);
   useEffect(() => {
     if (!here) return;
     // Ziel schon gewählt, Standort kommt erst danach: gleich suchen.
     if (!route && !draft.from && draft.to && !isHere(draft.to)) return setRoute({ from: here, to: draft.to });
-    // Unterwegs: Steht "Mein Standort" in der Strecke, gilt der neue; Reiter und Blättern bleiben.
-    const moved = route && followHere(route, here);
+    // Unterwegs: Steht "Mein Standort" in der Strecke, gilt der neue (ab FOLLOW_METERS, höchstens alle
+    // zwei Minuten, sonst fragt eine Fahrt in der Straßenbahn Transitous ständig neu). Reiter und Blättern bleiben.
+    const moved = route && Date.now() - followed.current >= 120_000 && followHere(route, here);
     if (moved) {
+      followed.current = Date.now();
       setRouteState(moved);
       setDraft(moved);
     }
-  }, [here]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [here, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choose = (side: "from" | "to", place: JourneyPlace) => {
     const next: Draft = { from, to, [side]: place };
@@ -241,7 +245,6 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
             active={active}
             shift={shift}
             onShift={setShift}
-            live={live}
             when={when}
             allDepartures={allDepartures}
             onAllDepartures={setAllDepartures}
@@ -252,7 +255,7 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
             mode={shown!}
             shift={shift}
             onShift={setShift}
-            base={when.at ? whenLabel(when, new Date()) : "Jetzt"}
+            base={whenLabel(when, new Date())}
             theme={theme}
             active={active}
           />
@@ -318,7 +321,7 @@ function PlaceField({ label, here, placeholder, icon, value, saved, onSaved, onS
 }
 
 /** `base`: wohin "zurück" blättert, "Jetzt" oder die eigene Uhrzeit ("Ab 07:45") */
-function Pager({ shift, onShift, earliest, base = "Jetzt" }: { shift: number; onShift: (shift: number) => void; earliest: number; base?: string }) {
+function Pager({ shift, onShift, earliest, base }: { shift: number; onShift: (shift: number) => void; earliest: number; base: string }) {
   return (
     <div className="pager">
       {earliest < 0 && (
@@ -421,16 +424,16 @@ type TrainsProps = {
   active: boolean;
   shift: number;
   onShift: (shift: number) => void;
-  /** Ab jetzt (nicht geblättert, keine eigene Uhrzeit) */
-  live: boolean;
   when: When;
   allDepartures: boolean;
   onAllDepartures: (all: boolean) => void;
 };
 
 /** Zug (DB-Tafel): der nächste groß, darunter die Tafel zum Blättern. */
-function TrainBoard({ data, route, theme, active, shift, onShift, live, when, allDepartures, onAllDepartures }: TrainsProps) {
+function TrainBoard({ data, route, theme, active, shift, onShift, when, allDepartures, onAllDepartures }: TrainsProps) {
   const now = useNow();
+  // Ab jetzt: nicht geblättert und keine eigene Uhrzeit
+  const live = shift === 0 && when.at === null;
   // Ab jetzt verschwinden abgefahrene Züge sofort; beim Blättern bleibt die Tafel, wie sie kam.
   const connections = live ? stillWaiting(data.connections, now) : data.connections;
   const next = live ? connections.find((connection) => !connection.cancelled) : undefined;
@@ -443,12 +446,14 @@ function TrainBoard({ data, route, theme, active, shift, onShift, live, when, al
       <button className="pill-button" aria-pressed={allDepartures} onClick={() => onAllDepartures(!allDepartures)}>
         Alle Abfahrten
       </button>
-      <Pager shift={shift} onShift={onShift} earliest={EARLIEST} base={when.at ? whenLabel(when, now) : "Jetzt"} />
+      <Pager shift={shift} onShift={onShift} earliest={EARLIEST} base={whenLabel(when, now)} />
     </>
   );
-  const title = live
-    ? target ? "Verbindungen ab jetzt" : "Abfahrten ab jetzt"
-    : when.arrive && when.at && shift === 0 && target ? `Ankunft bis ${when.at.slice(11)}` : `Ab ${clock(data.start)}`;
+  const title = data.until
+    ? `Ankunft bis ${clock(data.until)}`
+    : live
+      ? target ? "Verbindungen ab jetzt" : "Abfahrten ab jetzt"
+      : `Ab ${clock(data.start)}`;
 
   return (
     <>
@@ -603,9 +608,9 @@ function boardLeg(connection: Connection, from: string, to: string): JourneyLeg 
       time: index === 0 ? departure : index === last ? arrival : null,
     })),
     path: [],
-    // Die Tafel zeigt die Verspätung schon selbst
-    delay: null,
-    arrival_delay: null,
+    // Mit Echtzeit dieselbe Verspätung wie in der Tafel
+    delay: connection.departure_actual ? connection.delay : null,
+    arrival_delay: connection.arrival_actual ? connection.arrival_delay : null,
   };
 }
 

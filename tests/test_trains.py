@@ -295,6 +295,15 @@ class TrainApiTest(unittest.TestCase):
                 self.assertEqual(stub.calls[0][2], start)
                 self.assertEqual(data["start"], start.replace(second=0, microsecond=0).isoformat(timespec="minutes"))
 
+    def test_arrive_by_pages_with_the_arrival(self):
+        for shift, until in ((0, "2030-03-05T09:00"), (1, "2030-03-05T10:00")):
+            with self.subTest(shift=shift):
+                stub = StubTrains()
+                data = _client(stub).get(f"{ROUTE}&when=2030-03-05T09:00:00&arrive=true&shift={shift}").json()
+                self.assertEqual(data["until"], until)
+                self.assertEqual(stub.calls[0][2], datetime.fromisoformat(until) - timedelta(hours=2))
+                self.assertEqual(data["connections"], [])  # ohne bekannte Ankunft fällt der Zug heraus
+
     def test_rejects_shift_out_of_range(self):
         for shift in (-7, 25, "x"):
             with self.subTest(shift=shift):

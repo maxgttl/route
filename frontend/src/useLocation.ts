@@ -2,8 +2,8 @@
 // dass er erlaubt ist, nie die Position.
 //
 // Solange die App sichtbar ist, verfolgt der Browser den Standort (`watchPosition`). Ein neuer gilt
-// erst ab `MOVED_METERS`: So springt er nicht um ein paar Meter hin und her, und eine Verbindung ab
-// "Mein Standort" wird nur neu gesucht, wenn man wirklich woanders ist. Im Hintergrund ruht alles (Akku).
+// erst ab 100 m (`movedFar` in start.ts): So springt er nicht um ein paar Meter hin und her. Eine Verbindung
+// ab "Mein Standort" sucht die Ansicht erst ab 300 m neu (`followHere`). Im Hintergrund ruht alles (Akku).
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JourneyPlace } from "./api";
 import { type Position, herePlace, movedFar } from "./start";

@@ -11,7 +11,7 @@ export type TrainStatus = "ok" | "late" | "cancelled";
 
 export function statusOf(connection: Connection): TrainStatus {
   if (connection.cancelled) return "cancelled";
-  return connection.delay >= LATE_FROM ? "late" : "ok";
+  return isLate(connection.delay) ? "late" : "ok";
 }
 
 /**
@@ -56,7 +56,7 @@ export function TimeCell({ planned, actual, delay, cancelled }: { planned: strin
         {clock(planned)}
       </span>
       {!cancelled && delay > 0 && actual && (
-        <span className="state" data-status={delay >= LATE_FROM ? "late" : "ok"}>
+        <span className="state" data-status={isLate(delay) ? "late" : "ok"}>
           {clock(actual)}
         </span>
       )}

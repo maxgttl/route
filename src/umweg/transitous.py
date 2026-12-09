@@ -162,8 +162,9 @@ class TransitousJourneys:
             raise JourneyError(f"Transitous kennt keinen Weg {word} nach {destination.name}")
         (leg,) = hit[1][mode]
         # Derselbe Weg, nur zeitlich so verschoben, dass er zur gewünschten Zeit beginnt (bzw. ankommt)
-        start = depart - (leg.end - leg.start) if arrive else depart
-        moved = Leg(mode=mode, start=start, end=start + (leg.end - leg.start), origin=leg.origin,
+        length = leg.end - leg.start
+        start = depart - length if arrive else depart
+        moved = Leg(mode=mode, start=start, end=start + length, origin=leg.origin,
                     destination=leg.destination, path=leg.path)
         return Journey(mode=mode, legs=(moved,))
 

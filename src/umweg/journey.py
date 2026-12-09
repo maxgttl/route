@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from typing import Protocol
 
 from umweg.config import Location
+from umweg.trains import late_minutes
 from umweg.transit import Point
 
 # Reiter für eine Art; "all" verbindet alles (Fuß, Straßenbahn, Bus, Zug) zu einer Verbindung.
@@ -80,15 +81,11 @@ class Leg:
     @property
     def delay(self) -> int | None:
         """Verspätung bei der Abfahrt in Minuten (nie negativ); None ohne Echtzeit."""
-        return _late(self.start, self.planned_start)
+        return late_minutes(self.start, self.planned_start)
 
     @property
     def arrival_delay(self) -> int | None:
-        return _late(self.end, self.planned_end)
-
-
-def _late(actual: datetime, planned: datetime | None) -> int | None:
-    return None if planned is None else max(0, round((actual - planned).total_seconds() / 60))
+        return late_minutes(self.end, self.planned_end)
 
 
 @dataclass(frozen=True)
@@ -108,7 +105,7 @@ class Journey:
 
     @property
     def transfers(self) -> int:
-        return max(sum(1 for leg in self.legs if leg.line) - 1, 0)
+        return max(len(self.rides) - 1, 0)
 
     @property
     def rides(self) -> list[Leg]:

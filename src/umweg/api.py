@@ -400,15 +400,17 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         # Die Tafel darf der Browser eine Minute wiederverwenden; "private": kein Zwischenspeicher für alle.
         response.headers["Cache-Control"] = "private, max-age=60"
         # "Früher" und "Später": die Tafel beginnt `shift` Stunden vor oder nach jetzt (bzw. der gewählten Zeit).
-        # Bei gewünschter Ankunft beginnt sie früher und zeigt nur Züge, die bis dahin ankommen.
-        chosen = chosen_time(when)
-        arrive = arrive and when is not None and target_eva is not None
-        start = (chosen - ARRIVE_BOARD if arrive else chosen) + timedelta(hours=shift)
+        # Bei gewünschter Ankunft blättert die Ankunft mit; die Tafel beginnt früher und zeigt nur Züge,
+        # die bis dahin ankommen.
+        moment = chosen_time(when) + timedelta(hours=shift)
+        until = moment if arrive and when is not None and target_eva is not None else None
+        start = moment - ARRIVE_BOARD if until else moment
         origin = Station(origin_eva, origin_name or origin_eva)
         destination = Station(target_eva, target_name or target_eva) if target_eva else None
         result: dict = {"origin": station_json(origin), "destination": station_json(destination),
                         "connections": [], "error": None,
-                        "start": start.replace(second=0, microsecond=0).isoformat(timespec="minutes")}
+                        "start": start.replace(second=0, microsecond=0).isoformat(timespec="minutes"),
+                        "until": until.replace(second=0, microsecond=0).isoformat(timespec="minutes") if until else None}
         if sources.trains is None:
             return {**result, "error": "Keine Zugdatenquelle eingerichtet"}
         try:
@@ -416,8 +418,8 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         except TrainError as error:
             # Kein HTTP-Fehler: Die Oberfläche zeigt den Grund in der Karte.
             return {**result, "error": str(error)}
-        if arrive:
-            found = [c for c in found if (c.arrival_actual or c.arrival) and (c.arrival_actual or c.arrival) <= chosen]
+        if until:
+            found = [c for c in found if c.expected_arrival and c.expected_arrival <= until]
         return {**result, "connections": [connection_json(c) for c in found]}
 
     @app.get("/api/map")
