@@ -217,6 +217,25 @@ class TransitTest(unittest.TestCase):
         adapter.journeys(HOME, HBF, "tram", DAY + timedelta(minutes=15))  # nur noch eine Bahn im Vorrat
         self.assertEqual(len(fake.plans()), 2)
 
+    def test_few_connections_are_reused_too(self):
+        # Nur zwei Bahnen insgesamt: Mehr gibt es nicht, also kein neues Fragen bei jedem Nachladen.
+        fake = FakeTransitous(trips=2)
+        adapter = _adapter(fake)
+        adapter.journeys(HOME, HBF, "tram", DAY)
+        adapter.journeys(HOME, HBF, "tram", DAY + timedelta(minutes=1))
+        self.assertEqual(len(fake.plans()), 1)
+        # Beide abgefahren: dann doch neu fragen
+        adapter.journeys(HOME, HBF, "tram", DAY + timedelta(minutes=30))
+        self.assertEqual(len(fake.plans()), 2)
+
+    def test_no_connection_is_not_asked_again_right_away(self):
+        fake = FakeTransitous(trips=0)
+        adapter = _adapter(fake)
+        for minute in (0, 1):
+            with self.assertRaises(JourneyError):
+                adapter.journeys(HOME, HBF, "tram", DAY + timedelta(minutes=minute))
+        self.assertEqual(len(fake.plans()), 1)
+
     def test_delay_from_realtime(self):
         fake = FakeTransitous()
 

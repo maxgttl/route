@@ -10,6 +10,7 @@ from umweg.api import Sources, create_app
 from umweg.config import Location
 from umweg.demo import DEMO_DOORSTEP, DemoJourneys, DemoTrains
 from umweg.journey import Halt, Journey, JourneyError, Leg, Place, best, distance_km, fitting_modes, latest_arriving, same_train
+from umweg.station_list import search as station_search
 from umweg.trains import Connection, Station
 
 NOW = datetime(2030, 3, 5, 7, 30)
@@ -212,7 +213,7 @@ class Trains:
         return [s for s in (Station("1000001", "Musterstadt Hbf"), Station("1000002", "Beispielburg"))
                 if query.casefold() in s.name.casefold()]
 
-    def connections(self, origin, destination, now):
+    def connections(self, origin, destination, now, until=None):
         return []
 
 
@@ -265,7 +266,7 @@ class JourneysApiTest(unittest.TestCase):
                 return super().journeys(origin, destination, "train" if mode == "all" else mode, depart, arrive)
 
         class Board(Trains):
-            def connections(self, origin, destination, now):
+            def connections(self, origin, destination, now, until=None):
                 train = now + timedelta(minutes=1)  # die API fragt eine Minute vor der Abfahrt
                 return [Connection("x", "RE 4", "RE", "Beispielburg", train, None, "5", "3"),
                         Connection("y", "S 1", "S", "Altdorf", train, None, "1", "1")]
@@ -279,6 +280,20 @@ class JourneysApiTest(unittest.TestCase):
         self.assertEqual(data["modes"], ["all", "train"])  # 44 km: weder Fuß, Rad noch Straßenbahn
         self.assertEqual(data["stations"], {"from": {"eva": "1000001", "name": "Musterstadt Hbf"},
                                             "to": {"eva": "1000002", "name": "Beispielburg"}})
+
+    def test_station_names_are_compared_like_the_station_search(self):
+        # Transitous schreibt "Hauptbahnhof" und Umlaute, die DB "Hbf" und Klammern ohne Leerzeichen.
+        class Listed(Trains):
+            def stations(self, query):
+                return station_search([Station("1000001", "Musterstadt Hbf"),
+                                       Station("1000002", "Münchhausen(Ost)")], query)
+
+        origin = {**PLACES["p_hbf"], "name": "Musterstadt Hauptbahnhof"}
+        destination = {**PLACES["p_far"], "name": "Muenchhausen (Ost)"}
+        client = _client(FakeJourneys(), trains=Listed())
+        data = client.post("/api/journeys", json={"origin": origin, "destination": destination}).json()
+        self.assertIn("train", data["modes"])
+        self.assertEqual((data["stations"]["from"]["eva"], data["stations"]["to"]["eva"]), ("1000001", "1000002"))
 
     def test_all_compares_with_walk_and_bike(self):
         data = _go(_client(FakeJourneys()), "home", "p_linden", mode="all").json()
@@ -341,6 +356,10 @@ class JourneysApiTest(unittest.TestCase):
         self.assertEqual(fake.asked[-1], (datetime(2030, 3, 6, 8, 15), True))
         self.assertIn("delay", data["journeys"][0])
         self.assertEqual(_go(_client(fake), "home", "p_linden", mode="tram", when="2031-01-01T08:00:00").status_code, 422)
+        # Der letzte Tag im Datumsfeld (NOW + 60 Tage) gilt bis zum Abend, der Tag danach nicht mehr.
+        for when, status in (("2030-05-04T23:50:00", 200), ("2030-05-05T00:10:00", 422)):
+            with self.subTest(when=when):
+                self.assertEqual(_go(_client(fake), "home", "p_linden", mode="tram", when=when).status_code, status)
 
     def test_without_source(self):
         self.assertEqual(_go(_client(None), "home", "p_far").status_code, 503)

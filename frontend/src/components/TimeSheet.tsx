@@ -1,7 +1,7 @@
 // Eigene Uhrzeit: ein Blatt von unten wie bei iOS. Abfahrt oder Ankunft, Tag, Uhrzeit, Fertig.
 // Die Uhrzeit ist ein <input type="time">: Auf dem iPhone öffnet Safari dafür das Rad des Systems.
 import { useEffect, useRef, useState } from "react";
-import { type When, dayName, quickDays, timeOf } from "../when";
+import { type When, dayName, lastDay, quickDays, timeOf } from "../when";
 import { ChevronIcon } from "./icons";
 
 type Props = {
@@ -89,6 +89,7 @@ export function TimeSheet({ when, now, onDone, onClose }: Props) {
               type="date"
               aria-label="Anderer Tag"
               min={today}
+              max={lastDay(now)}
               value={day ?? today}
               onChange={(event) => event.target.value && setDay(event.target.value)}
             />

@@ -179,8 +179,6 @@ export const loadJourneyPlaces = (query: string, near: JourneyPlace | null, sign
   post<{ places: JourneyPlace[]; error: string | null }>("/api/journey/places", { q: query, near }, signal);
 
 export type TrainsResponse = {
-  origin: Station | null;
-  destination: Station | null;
   connections: Connection[];
   error: string | null;
   /** Ab wann die Tafel gilt (Ortszeit); mit `shift` früher oder später als jetzt. */
@@ -191,11 +189,9 @@ export type TrainsResponse = {
 
 /** Eine eigene Suche: Abfahrten ab `origin`, mit `destination` nur Züge dorthin; `shift` blättert stundenweise. */
 export function loadTrains(signal: AbortSignal, origin: Station, destination: Station | null, shift = 0, when: When = NOW) {
-  const params = new URLSearchParams({ from: origin.eva, from_name: origin.name });
-  if (destination) {
-    params.set("to", destination.eva);
-    params.set("to_name", destination.name);
-  }
+  // Nur die Nummern: Namen stünden in der Adresse und damit im Zugriffsprotokoll (ADR 0003).
+  const params = new URLSearchParams({ from: origin.eva });
+  if (destination) params.set("to", destination.eva);
   if (shift) params.set("shift", String(shift));
   const at = apiTime(when);
   if (at) params.set("when", at);

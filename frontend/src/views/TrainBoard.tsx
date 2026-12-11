@@ -1,6 +1,6 @@
 // Unter "Zug": die Tafel der DB mit dem nächsten Zug oben.
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Connection, JourneyLeg, JourneyRoute, TrainsResponse } from "../api";
+import type { Connection, JourneyLeg, JourneyRoute, Station, TrainsResponse } from "../api";
 import { loadTrainHalts } from "../api";
 import { HaltStrip, liveIndex } from "../components/HaltStrip";
 import { MapIcon } from "../components/icons";
@@ -23,6 +23,8 @@ function SourceNote({ now }: { now: Date }) {
 }
 type TrainsProps = {
   data: TrainsResponse;
+  /** Die Bahnhöfe der DB zur Strecke (aus /api/journeys); die Tafel selbst liefert nur Züge. */
+  stations: { from: Station; to: Station };
   route: JourneyRoute;
   theme: Theme;
   active: boolean;
@@ -34,7 +36,7 @@ type TrainsProps = {
 };
 
 /** Zug (DB-Tafel): der nächste groß, darunter die Tafel zum Blättern. */
-export function TrainBoard({ data, route, theme, active, shift, onShift, when, allDepartures, onAllDepartures }: TrainsProps) {
+export function TrainBoard({ data, stations, route, theme, active, shift, onShift, when, allDepartures, onAllDepartures }: TrainsProps) {
   const now = useNow();
   // Ab jetzt: nicht geblättert und keine eigene Uhrzeit
   const live = shift === 0 && when.at === null;
@@ -44,7 +46,7 @@ export function TrainBoard({ data, route, theme, active, shift, onShift, when, a
   // Oben steht der nächste Zug oder der, den man in der Tafel antippt.
   const [picked, setPicked] = useState<string | null>(null);
   const shown = connections.find((connection) => connection.id === picked) ?? next;
-  const target = data.destination?.name;
+  const target = allDepartures ? undefined : stations.to.name;
   const pager = (
     <>
       <button className="pill-button" aria-pressed={allDepartures} onClick={() => onAllDepartures(!allDepartures)}>
@@ -67,7 +69,7 @@ export function TrainBoard({ data, route, theme, active, shift, onShift, when, a
           connection={shown}
           next={shown === next}
           now={now}
-          from={data.origin?.name ?? ""}
+          from={stations.from.name}
           to={target ?? shown.direction}
           route={target ? route : null}
           theme={theme}

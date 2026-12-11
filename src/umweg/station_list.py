@@ -60,7 +60,7 @@ _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 
 
 @functools.lru_cache(maxsize=20_000)  # die Bahnhofsnamen nur einmal umwandeln, nicht bei jeder Suche
-def _plain(text: str) -> str:
+def plain_name(text: str) -> str:
     """Für den Vergleich: klein, ohne Akzente und Satzzeichen ("Frankfurt (Main) Hbf" -> "frankfurt main hbf").
 
     Umlaute werden ausgeschrieben, damit "Muenchen" und "München" gleich sind;
@@ -84,12 +84,12 @@ def unique_names(stations: list[Station]) -> list[Station]:
 
 def search(stations: list[Station], query: str, limit: int = 8) -> list[Station]:
     """Alle Wörter der Eingabe müssen vorkommen; genaue Treffer und Wortanfänge zuerst."""
-    words = _plain(query).split()
+    words = plain_name(query).split()
     if not words:
         return []
     scored = []
     for station in stations:
-        name = _plain(station.name)
+        name = plain_name(station.name)
         if not all(word in name for word in words):
             continue
         parts = name.split()

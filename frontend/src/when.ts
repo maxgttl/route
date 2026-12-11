@@ -29,6 +29,12 @@ export function dayName(day: string, now: Date): string {
   return `${WEEKDAYS[value.getDay()]} ${value.getDate()}.${value.getMonth() + 1}.`;
 }
 
+/** So weit voraus nimmt die API eine eigene Uhrzeit an (`AHEAD_DAYS` in src/umweg/api.py). */
+export const AHEAD_DAYS = 60;
+
+/** Der letzte Tag, den man wählen kann. */
+export const lastDay = (now: Date) => dayOf(addDays(now, AHEAD_DAYS));
+
 /** Die Tage zur schnellen Wahl: heute, morgen und die zwei danach. */
 export const quickDays = (now: Date) => [0, 1, 2, 3].map((n) => dayOf(addDays(now, n)));
 

@@ -231,7 +231,7 @@ class DbOpenBoards:
         return self._call(f"{BOARDS_URL}/{kind}", body, "OpenBoards")
 
     def connections(
-        self, origin: Station, destination: Station | None, now: datetime
+        self, origin: Station, destination: Station | None, now: datetime, until: datetime | None = None
     ) -> list[Connection]:
         departures = self._board("departures", origin.eva, now, ORIGIN_WINDOW)
         if not departures.get("departures"):
@@ -239,4 +239,4 @@ class DbOpenBoards:
         arrivals = None
         if destination is not None:
             arrivals = self._board("arrivals", destination.eva, now, DESTINATION_WINDOW)
-        return upcoming(build_connections(departures, destination, arrivals), now)
+        return upcoming(build_connections(departures, destination, arrivals), now, until)

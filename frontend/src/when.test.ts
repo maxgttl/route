@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NOW, apiTime, dayName, quickDays, whenLabel } from "./when";
+import { NOW, apiTime, dayName, lastDay, quickDays, whenLabel } from "./when";
 
 const now = new Date(2030, 2, 5, 20, 30); // Dienstag, 5. März 2030
 
@@ -23,5 +23,11 @@ describe("eigene Uhrzeit", () => {
   it("schickt Ortszeit mit Sekunden an die API", () => {
     expect(apiTime(NOW)).toBeNull();
     expect(apiTime({ at: "2030-03-06T07:45", arrive: true })).toBe("2030-03-06T07:45:00");
+  });
+});
+
+describe("lastDay", () => {
+  it("liegt 60 Tage voraus, auch über Monatsgrenzen", () => {
+    expect(lastDay(new Date(2030, 2, 5, 23, 50))).toBe("2030-05-04");
   });
 });

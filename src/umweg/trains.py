@@ -74,29 +74,28 @@ class TrainPort(Protocol):
         ...
 
     def connections(
-        self, origin: Station, destination: Station | None, now: datetime
+        self, origin: Station, destination: Station | None, now: datetime, until: datetime | None = None
     ) -> list[Connection]:
-        """Die nächsten Züge ab `origin`; mit `destination` nur direkte Züge dorthin."""
+        """Die nächsten Züge ab `origin`; mit `destination` nur direkte Züge dorthin.
+
+        Mit `until` (nur zusammen mit `destination`): die letzten Züge, die bis dahin ankommen.
+        """
         ...
 
 
 MAX_CONNECTIONS = 12
 
 
-def upcoming(connections: list[Connection], now: datetime) -> list[Connection]:
+def upcoming(connections: list[Connection], now: datetime, until: datetime | None = None) -> list[Connection]:
     """Noch nicht abgefahrene Züge, nach erwarteter Abfahrt sortiert.
 
-    Ausgefallene Züge bleiben bis zu ihrer planmäßigen Abfahrt sichtbar.
+    Ausgefallene Züge bleiben bis zu ihrer planmäßigen Abfahrt sichtbar. Mit `until` nur Züge, die bis
+    dahin ankommen, und davon die letzten: Die kurz vor der gewünschten Ankunft sind die passendsten.
+    Erst filtern, dann kürzen, sonst fehlen auf dichten Strecken genau diese.
     """
     waiting = [c for c in connections if c.expected_departure >= now.replace(second=0, microsecond=0)]
+    if until is not None:
+        waiting = [c for c in waiting if c.expected_arrival and c.expected_arrival <= until]
     waiting.sort(key=lambda c: (c.expected_departure, c.line))
-    return waiting[:MAX_CONNECTIONS]
+    return waiting[-MAX_CONNECTIONS:] if until is not None else waiting[:MAX_CONNECTIONS]
 
-
-def resolve(port: TrainPort, name: str) -> Station:
-    """Der erste Bahnhof, der zum Namen aus der Konfiguration passt."""
-    matches = port.stations(name)
-    if not matches:
-        raise TrainError(f"Bahnhof „{name}“ nicht gefunden")
-    exact = next((s for s in matches if s.name.casefold() == name.casefold()), None)
-    return exact or matches[0]

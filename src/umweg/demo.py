@@ -47,7 +47,8 @@ class DemoTrains:
         found = [s for s in DEMO_STATIONS if text in s.name.casefold()]
         return found or [Station("1000099", f"{query.strip().title()} Hbf (Demo)")]
 
-    def connections(self, origin: Station, destination: Station | None, now: datetime) -> list[Connection]:
+    def connections(self, origin: Station, destination: Station | None, now: datetime,
+                    until: datetime | None = None) -> list[Connection]:
         if destination is not None and destination.eva == origin.eva:
             raise TrainError("Start und Ziel sind derselbe Bahnhof")
         base = now.replace(minute=0, second=0, microsecond=0)
@@ -74,7 +75,7 @@ class DemoTrains:
                         reason=_REASONS.get(line, "") if delay >= 5 or cancelled else "",
                     )
                 )
-        return upcoming(found, now)
+        return upcoming(found, now, until)
 
 
 # Erfundene Straßenbahn: Haltestellen als Versatz zur Ortsmitte in Metern (Osten, Norden)

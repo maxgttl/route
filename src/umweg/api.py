@@ -8,7 +8,7 @@ Endpunkte (alle nur lesend, bis auf die Anmeldung wird nichts verändert):
                            "when"? (Ortszeit), "arrive"? (when ist die gewünschte Ankunft)};
                            ohne mode nur die passenden Reiter;
                            mode "train" mit line, at, actual: Halte eines Zuges der DB-Tafel
-  GET  /api/trains         Zugtafel der DB (?from=&from_name=&to=&to_name=; ?shift= Stunden früher/später;
+  GET  /api/trains         Zugtafel der DB (?from=&to= nur Bahnhofsnummern; ?shift= Stunden früher/später;
                            ?when= eigene Uhrzeit, ?arrive=true: nur Züge, die bis dahin ankommen)
   GET  /api/map            Liniennetz: Mitte, Haltestellen und Linien
 
@@ -24,7 +24,6 @@ import sys
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-import re
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -40,9 +39,9 @@ from pydantic import BaseModel, Field
 from umweg.config import Location, db_credentials
 from umweg.db_openboards import DbOpenBoards
 from umweg.demo import DEMO_DOORSTEP, HOME, DemoJourneys, DemoTrains, DemoTransit
-from umweg.journey import MODES, SAME_TRAIN, TRAIN, Journey, JourneyError, JourneyPort, Leg, best, fitting_modes, same_place, same_train
+from umweg.journey import SAME_TRAIN, TRAIN, Journey, JourneyError, JourneyPort, Leg, best, fitting_modes, same_place, same_train
 from umweg.journey import Place as JourneyPlace
-from umweg.station_list import BUNDLED, StationList
+from umweg.station_list import BUNDLED, StationList, plain_name
 from umweg.trains import Connection, Station, TrainError, TrainPort
 from umweg.transit import Line, Network, Point, TransitError, TransitPort
 from umweg.transitous import TransitousJourneys
@@ -63,6 +62,8 @@ GERMANY = Location("Deutschland", 51.16, 10.45)
 COOKIE = "route_session"
 COOKIE_SECONDS = 365 * 24 * 3600
 MIN_CODE_LENGTH = 8
+# Im Bahnhofs-Zwischenspeicher: noch nie gefragt (None heißt dort "kein Bahnhof der DB")
+_UNKNOWN = object()
 
 
 class FreshFiles(StaticFiles):
@@ -108,11 +109,6 @@ def demo_sources(**options) -> Sources:
 def _naive(moment: datetime) -> datetime:
     """Zeiten ohne Zone sind Ortszeit wie überall in der App; mit Zone werden sie umgerechnet."""
     return moment.astimezone().replace(tzinfo=None) if moment.tzinfo else moment
-
-
-def _plain_name(name: str) -> str:
-    """Für den Vergleich von Bahnhofsnamen: "Musterstadt-Ost" und "Musterstadt Ost" sind gleich."""
-    return " ".join(re.findall(r"[0-9a-zäöüß]+", name.casefold()))
 
 
 def _minute(moment: datetime) -> datetime:
@@ -312,19 +308,24 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         return db_station_named(place.name) if place.kind == "station" else None
 
     def db_station_named(name: str) -> Station | None:
-        """Der Bahnhof der DB mit diesem Namen (Bindestriche, Klammern und Groß/klein egal)."""
+        """Der Bahnhof der DB mit diesem Namen (Satzzeichen, Umlaute, Groß/klein und "Hauptbahnhof"/"Hbf" egal)."""
         if sources.trains is None:
             return None
-        if name not in db_stations:
-            if len(db_stations) > 2000:  # nicht endlos wachsen lassen
-                db_stations.clear()
-            try:
-                matches = sources.trains.stations(name)
-            except TrainError:
-                return None  # beim nächsten Mal noch einmal versuchen
-            wanted = _plain_name(name)
-            db_stations[name] = next((s for s in matches if _plain_name(s.name) == wanted), None)
-        return db_stations[name]
+        # Mehrere Threads nutzen das dict gleichzeitig: nur einmal lesen und das Ergebnis selbst behalten,
+        # sonst kann ein `clear()` dazwischen den Eintrag wegnehmen.
+        known = db_stations.get(name, _UNKNOWN)
+        if known is not _UNKNOWN:
+            return known
+        try:
+            matches = sources.trains.stations(name)
+        except TrainError:
+            return None  # beim nächsten Mal noch einmal versuchen
+        wanted = plain_name(name)
+        station = next((s for s in matches if plain_name(s.name) == wanted), None)
+        if len(db_stations) > 2000:  # nicht endlos wachsen lassen
+            db_stations.clear()
+        db_stations[name] = station
+        return station
 
     def db_track(leg: Leg) -> Leg:
         """Gleis eines Zuges von der Abfahrtstafel der DB, wenn Transitous keines kennt (oft an kleinen Bahnhöfen)."""
@@ -361,12 +362,15 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         return [replace(j, legs=tuple(filled.get(id(leg), leg) for leg in j.legs)) for j in journeys]
 
     def chosen_time(when: datetime | None) -> datetime:
-        """Die gewählte Zeit (in Ortszeit, ohne Zone), sonst jetzt; nie weiter als `AHEAD_DAYS` voraus."""
+        """Die gewählte Zeit (in Ortszeit, ohne Zone), sonst jetzt; nie weiter als `AHEAD_DAYS` Tage voraus.
+
+        Nach Kalendertagen wie das Datumsfeld der Oberfläche: Der letzte wählbare Tag gilt bis 23:59.
+        """
         now = sources.now()
         if when is None:
             return now
         when = _naive(when)
-        if not now - timedelta(days=1) <= when <= now + timedelta(days=AHEAD_DAYS):
+        if not now - timedelta(days=1) <= when or when.date() > (now + timedelta(days=AHEAD_DAYS)).date():
             raise HTTPException(status_code=422, detail=f"Die Uhrzeit muss zwischen gestern und {AHEAD_DAYS} Tagen voraus liegen")
         return when
 
@@ -458,9 +462,7 @@ def create_app(sources: Sources | None = None) -> FastAPI:
     def trains(
         response: Response,
         origin_eva: str = Query(alias="from", pattern=r"^\d{1,10}$"),
-        origin_name: str = Query("", alias="from_name", max_length=80),
         target_eva: str | None = Query(None, alias="to", pattern=r"^\d{1,10}$"),
-        target_name: str = Query("", alias="to_name", max_length=80),
         shift: int = Query(0, ge=-SHIFT_LIMIT[0], le=SHIFT_LIMIT[1]),
         when: datetime | None = Query(None),
         arrive: bool = Query(False),
@@ -473,21 +475,20 @@ def create_app(sources: Sources | None = None) -> FastAPI:
         moment = chosen_time(when) + timedelta(hours=shift)
         until = moment if arrive and when is not None and target_eva is not None else None
         start = moment - ARRIVE_BOARD if until else moment
-        origin = Station(origin_eva, origin_name or origin_eva)
-        destination = Station(target_eva, target_name or target_eva) if target_eva else None
-        result: dict = {"origin": station_json(origin), "destination": station_json(destination),
-                        "connections": [], "error": None,
+        # Nur die Nummern: Namen stünden in der Adresse und damit im Zugriffsprotokoll (ADR 0003).
+        # Die Oberfläche kennt die Namen ohnehin aus /api/journeys.
+        origin = Station(origin_eva, origin_eva)
+        destination = Station(target_eva, target_eva) if target_eva else None
+        result: dict = {"connections": [], "error": None,
                         "start": start.replace(second=0, microsecond=0).isoformat(timespec="minutes"),
                         "until": until.replace(second=0, microsecond=0).isoformat(timespec="minutes") if until else None}
         if sources.trains is None:
             return {**result, "error": "Keine Zugdatenquelle eingerichtet"}
         try:
-            found = sources.trains.connections(origin, destination, start)
+            found = sources.trains.connections(origin, destination, start, until)
         except TrainError as error:
             # Kein HTTP-Fehler: Die Oberfläche zeigt den Grund in der Karte.
             return {**result, "error": str(error)}
-        if until:
-            found = [c for c in found if c.expected_arrival and c.expected_arrival <= until]
         return {**result, "connections": [connection_json(c) for c in found]}
 
     @app.get("/api/map")

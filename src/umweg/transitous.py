@@ -171,8 +171,7 @@ class TransitousJourneys:
     def _transit_journeys(self, origin: Place, destination: Place, mode: str, depart: datetime) -> list[Journey]:
         key = (self._where(origin), origin.name, self._where(destination), destination.name, mode)
         batch = self._transit.get(key)
-        # Ein Vorrat taugt, solange er frisch ist, ab höchstens `depart` gilt und noch genug Verbindungen danach hat.
-        if not (batch and batch.depart <= depart and len(self._after(batch, depart)) >= 3):
+        if not (batch and batch.depart <= depart and self._enough(batch, depart)):
             data = self._plan(origin, destination, depart, {
                 "transitModes": _TRANSIT[mode], "numItineraries": self.ITINERARIES,
                 "directModes": "WALK", "maxDirectTime": 0})
@@ -208,6 +207,15 @@ class TransitousJourneys:
                 if journey.arrive - journey.leave <= self.MAX_TRIP:
                     journeys.append(journey)
         return journeys
+
+    @classmethod
+    def _enough(cls, batch: _Batch, depart: datetime) -> bool:
+        """Taugt ein frischer Vorrat noch? Ja, wenn danach noch drei Verbindungen kommen. Hatte Transitous
+        von vornherein weniger (abends, auf dem Land), gibt es nicht mehr: Dann taugt er, solange noch eine
+        übrig ist oder er ganz leer war. Sonst fragte jedes Nachladen (jede Minute) neu."""
+        left = len(cls._after(batch, depart))
+        few = len(batch.journeys) < 3
+        return left >= 3 or (few and (left > 0 or not batch.journeys))
 
     @staticmethod
     def _after(batch: _Batch, depart: datetime) -> list[Journey]:

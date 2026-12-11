@@ -260,6 +260,7 @@ export function TravelView({ reload, theme, active, demoLocation }: Props) {
           <TrainBoard
             key={loadKey}
             data={result.data as TrainsResponse}
+            stations={train}
             route={route!}
             theme={theme}
             active={active}

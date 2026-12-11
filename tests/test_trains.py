@@ -15,7 +15,7 @@ from umweg.db_openboards import (
     station_names,
 )
 from umweg.demo import DemoTrains
-from umweg.trains import Connection, Station, TrainError, resolve, upcoming
+from umweg.trains import Connection, Station, TrainError, upcoming
 
 NOW = datetime(2030, 3, 5, 7, 30)
 HOME = Station("1000001", "Musterstadt Hbf")
@@ -141,6 +141,18 @@ class ConnectionsTest(unittest.TestCase):
         soon = _connection(35)
         self.assertEqual(upcoming([soon, gone, late], NOW), [soon, late])
 
+    def test_arrive_by_keeps_the_last_trains_before_the_arrival(self):
+        # S-Bahn alle 2 Minuten ab 07:30, je 10 Minuten Fahrt; gewünscht: an bis 08:30.
+        trains = [_connection(0, id=f"s{n}", departure=NOW + timedelta(minutes=2 * n),
+                              arrival=NOW + timedelta(minutes=2 * n + 10)) for n in range(40)]
+        until = NOW + timedelta(hours=1)
+        found = upcoming(trains, NOW, until)
+        self.assertEqual(len(found), 12)
+        # Die letzten zwölf, die bis 08:30 ankommen (Abfahrt 07:58 … 08:20), nicht die ersten zwölf ab 07:30
+        self.assertEqual((found[0].departure, found[-1].departure),
+                         (NOW + timedelta(minutes=28), NOW + timedelta(minutes=50)))
+        self.assertTrue(all(c.arrival <= until for c in found))
+
 
 class FakeRequest:
     """Liefert erfundene Antworten je nach Adresse und zählt die Abrufe."""
@@ -233,10 +245,7 @@ class DbOpenBoardsTest(unittest.TestCase):
         self.assertEqual(self._api(FakeRequest()).stations("Muster"), [HOME])
 
 
-class ResolveTest(unittest.TestCase):
-    def test_prefers_exact_name(self):
-        self.assertEqual(resolve(DemoTrains(), "beispielburg"), Station("1000002", "Beispielburg"))
-
+class DemoTrainsTest(unittest.TestCase):
     def test_demo_rejects_same_station(self):
         with self.assertRaises(TrainError):
             DemoTrains().connections(HOME, HOME, NOW)
@@ -251,8 +260,8 @@ class StubTrains:
             raise self.fail
         return [HOME, WORK]
 
-    def connections(self, origin, destination, now):
-        self.calls.append((origin, destination, now))
+    def connections(self, origin, destination, now, until=None):
+        self.calls.append((origin, destination, now, until))
         if self.fail:
             raise self.fail
         return [_connection(42, departure_actual=datetime(2030, 3, 5, 7, 49), planned_platform="3", platform="5")]
@@ -262,25 +271,26 @@ def _client(trains=None):
     return TestClient(create_app(Sources(trains=trains, now=lambda: NOW)), base_url="http://127.0.0.1")
 
 
-ROUTE = "/api/trains?from=1000001&from_name=Musterstadt+Hbf&to=1000002&to_name=Beispielburg"
+ROUTE = "/api/trains?from=1000001&to=1000002"
 
 
 class TrainApiTest(unittest.TestCase):
     def test_route(self):
         stub = StubTrains()
         data = _client(stub).get(ROUTE).json()
-        self.assertEqual((data["origin"]["name"], data["destination"]["name"]), ("Musterstadt Hbf", "Beispielburg"))
+        self.assertNotIn("origin", data)  # Namen kennt die Oberfläche, sie gehören nicht in die Adresse
         connection = data["connections"][0]
         self.assertEqual((connection["delay"], connection["platform_changed"]), (7, True))
-        self.assertEqual(stub.calls[0], (HOME, WORK, NOW))
+        origin, destination, now, until = stub.calls[0]
+        self.assertEqual((origin.eva, destination.eva, now, until), (HOME.eva, WORK.eva, NOW, None))
 
     def test_without_source(self):
         self.assertIsNotNone(_client(None).get(ROUTE).json()["error"])
 
     def test_custom_search(self):
         stub = StubTrains()
-        data = _client(stub).get("/api/trains?from=1000002&from_name=Beispielburg").json()
-        self.assertEqual(stub.calls[0][:2], (WORK, None))
+        _client(stub).get("/api/trains?from=1000002").json()
+        self.assertEqual((stub.calls[0][0].eva, stub.calls[0][1]), (WORK.eva, None))
 
     def test_error_is_shown_not_raised(self):
         response = _client(StubTrains(fail=TrainError("kein Netz"))).get(ROUTE)
@@ -302,7 +312,7 @@ class TrainApiTest(unittest.TestCase):
                 data = _client(stub).get(f"{ROUTE}&when=2030-03-05T09:00:00&arrive=true&shift={shift}").json()
                 self.assertEqual(data["until"], until)
                 self.assertEqual(stub.calls[0][2], datetime.fromisoformat(until) - timedelta(hours=2))
-                self.assertEqual(data["connections"], [])  # ohne bekannte Ankunft fällt der Zug heraus
+                self.assertEqual(stub.calls[0][3], datetime.fromisoformat(until))
 
     def test_rejects_shift_out_of_range(self):
         for shift in (-7, 25, "x"):
