@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { matches } from "../match";
-import { SearchIcon } from "./icons";
+import { ClearIcon, SearchIcon } from "./icons";
 
 type Found<T> = { items: T[]; error: string | null };
 type Result<T> = { status: "idle" } | { status: "loading" } | ({ status: "done" } & Found<T>);
@@ -150,6 +150,22 @@ export function Search<T>({ label, prefix, placeholder, value = "", find, keyOf,
             aria-label={label}
             autoComplete="off"
           />
+          {focused && query && (
+            // Wie auf dem iPhone: ein Tipp leert das Feld, die Tastatur bleibt offen.
+            <button
+              type="button"
+              className="clear"
+              aria-label="Text löschen"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setQuery("");
+                setTyping(true);
+                input.current?.focus();
+              }}
+            >
+              <ClearIcon size={20} />
+            </button>
+          )}
         </div>
         {full && (
           <button className="link" onMouseDown={(event) => event.preventDefault()} onClick={() => { input.current?.blur(); close(); }}>

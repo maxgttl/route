@@ -100,6 +100,13 @@ export const MoonIcon = (p: IconProps) => (
 
 const icon = (children: ReactNode) => (p: IconProps) => <Svg {...p}>{children}</Svg>;
 
+/** Voller Kreis mit X (Text löschen, wie auf dem iPhone) */
+export const ClearIcon = icon(
+  <>
+    <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" />
+    <path d="m9 9 6 6M15 9l-6 6" stroke="var(--bg)" strokeWidth="2" />
+  </>,
+);
 export const HomeIcon = icon(<path d="M4 11 12 4.5l8 6.5M6 9.5V19h12V9.5M10 19v-5h4v5" />);
 export const UniIcon = icon(<path d="m2.5 9.5 9.5-4.5 9.5 4.5-9.5 4.5zM6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5M21.5 9.5V15" />);
 export const SportIcon = icon(<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11" />);

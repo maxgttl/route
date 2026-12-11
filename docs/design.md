@@ -58,6 +58,8 @@ Solange keine Strecke gewählt ist (Mockups A und B kombiniert):
   das Feld oben mit "Abbrechen", die Treffer darunter bis zur Tastatur. Oben stehen Mein Standort, Zuhause,
   Favoriten und die letzten Orte; beim Tippen die passenden davon sofort, die Suche ergänzt darunter.
   Auf dem Mac bleibt die Liste unter dem Feld.
+- Steht Text im angetippten Feld, löscht ein graues X rechts (Kreis wie auf dem iPhone) alles auf einmal;
+  das Feld bleibt aktiv, die Tastatur offen.
 
 ## Schwarz und Weiß
 

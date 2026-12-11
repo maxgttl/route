@@ -287,6 +287,18 @@ code {
   outline: none;
 }
 
+/* Löscht den ganzen Text; große Tippfläche, kleines graues Symbol */
+.search .clear {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .results {
   position: absolute;
   top: calc(100% + 4px);
